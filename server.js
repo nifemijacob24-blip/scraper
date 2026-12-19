@@ -18,7 +18,7 @@ const { DodoPayments } = require('dodopayments');
 const { scrapeSubredditDetails } = require('./src/scrapers/reddit');
 const { scrapeSubredditPosts } = require('./src/scrapers/reddit');
 const { scrapeSubredditSearch } = require('./src/scrapers/reddit');
-const { notifyFailure } = require('./src/utils/notifier');
+const { notifyFailure, notifyProfileFailure } = require('./src/utils/notifier');
 const indeedRoutes = require('./src/indeed/indeed-routes');
 const linkedinRoutes = require('./src/linkedin/linkedin-routes');
 
@@ -60,9 +60,6 @@ const logApiRequest = async (req, endpoint, cost, params, statusCode) => {
     console.log(`\n--- 📊 ATTEMPTING TO LOG API CALL ---`);
     console.log(`Endpoint: ${endpoint} | Cost: ${cost} | Status: ${statusCode}`);
     
-    // 1. Check if the user object exists and what keys it has
-    console.log(`User Object in Request:`, req.user); 
-
     if (!req.user) {
         console.error('❌ LOGGING ABORTED: req.user is entirely missing from the request.');
         return;
@@ -112,7 +109,7 @@ app.post('/api/webhook/dodo', express.raw({ type: 'application/json' }), async (
         res.status(200).send('Webhook processed');
     } catch (err) {
         console.error('Webhook Verification Error:', err.message);
-        res.status(401).send(`Webhook Error: ${err.message}`);
+        res.status(401).send('Webhook verification failed.');
     }
 });
 
@@ -121,6 +118,8 @@ app.use(cors({
     methods: ['GET', 'POST', 'OPTIONS'],
     credentials: true
 }));
+const { publicApiErrors, unexpectedApiError } = require('./src/utils/public-api-errors');
+app.use('/v1', publicApiErrors);
 app.use(express.json());
 
 const DODO_PRODUCTS = {
@@ -142,7 +141,7 @@ app.post('/api/checkout', authMiddleware, async (req, res) => {
         res.json({ success: true, url: session.checkout_url });
     } catch (error) {
         console.error("Checkout Error:", error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: 'Unable to start checkout. Please try again later.' });
     }
 });
 
@@ -218,7 +217,7 @@ async function authMiddleware(req, res, next) {
         res.on('finish', () => {
             sequenzy.trackSuccessfulApiCall(req.user, req, res.statusCode, lastResponseBody, supabase);
 
-            if (req.path.startsWith('/v1/') && res.statusCode === 200 && lastResponseBody?.success && lastResponseBody.credits_charged === 0) {
+            if (!res.locals.profileLogged && req.path.startsWith('/v1/') && res.statusCode === 200 && lastResponseBody?.success && lastResponseBody.credits_charged === 0) {
                 supabase.from('api_logs')
                     .insert([{ user_id: req.user.id, cost: 0 }])
                     .then(({error}) => { if (error) console.error("DB Zero-cost API log failed:", error); });
@@ -914,7 +913,7 @@ app.get('/v1/reddit/post/comments', authMiddleware, async (req, res) => {
             });
         }
     }
-    
+
     const activeCursor = upstreamPayload.cursor || (upstreamPayload.more ? upstreamPayload.more.id : null);
 
     req.user.credits -= costPerRequest;
@@ -941,7 +940,7 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
     const timeframe = req.query.timeframe || 'all';
     
     const filter = req.query.filter || 'posts';
-    
+
     const cursor = req.query.cursor || req.query.after || null;
     const trim = req.query.trim === 'true';
     const limit = parseInt(req.query.limit, 10) || 100;
@@ -970,7 +969,7 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
         targetUrl.searchParams.append('query', query);
         targetUrl.searchParams.append('sort', sort);
         targetUrl.searchParams.append('timeframe', timeframe);
-        
+
         if (req.query.filter) {
             targetUrl.searchParams.append('filter', filter);
         }
@@ -1002,7 +1001,7 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
             posts: upstreamPayload.posts || [],
             comments: upstreamPayload.comments || []
         };
-        
+
         req.user.credits -= costPerRequest;
 
         // [NEW] 1. LOG THE SUCCESS (Cost = 1)
@@ -1012,7 +1011,7 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
             success: true,
             credits_remaining: req.user.credits,
             credits_charged: costPerRequest,
-            ...responseData 
+            ...responseData
         });
 
     } catch (error) {
@@ -1020,7 +1019,7 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
         const isTimeout = error.name === 'TimeoutError';
         const statusCode = isTimeout ? 504 : (error.statusCode || 500);
         const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: Server took too long to respond." 
+            ? "504 Gateway Timeout: Server took too long to respond."
             : errorMessage;
 
         if (statusCode >= 500 || statusCode === 403 || statusCode === 429) {
@@ -1046,12 +1045,21 @@ app.get('/v1/reddit/search', authMiddleware, async (req, res) => {
 
 const { scrapeInstagramProfile } = require('./src/scrapers/instagram');
 
-// --- ENDPOINT 6: INSTAGRAM BASIC PROFILE (1 CREDIT) ---
-// --- ENDPOINT 6: INSTAGRAM BASIC PROFILE (1 CREDIT) ---
-app.get('/v1/instagram/basic-profile', authMiddleware, async (req, res) => {
+const { getBasicProfile } = require('./src/services/instagram-basic-profile');
+const { validHandle } = require('./src/scrapers/instagram-basic-browser');
+const { ProfileBusyError } = require('./src/services/instagram-capacity');
+const { createProfileDebit } = require('./src/services/instagram-profile-credits');
+const chargeProfile = createProfileDebit(supabase);
+const instagramCacheAges = new Set(['1d', '3d', '7d', '14d', '30d']);
+
+// /v1 already runs authMiddleware before the cache and endpoint handlers.
+app.get('/v1/instagram/basic-profile', async (req, res) => {
+    const handle = typeof req.query.handle === 'string' ? req.query.handle.trim().replace(/^@/, '') : '';
+    if (req.query.handle !== undefined && !validHandle(handle)) {
+        return res.status(400).json({ success: false, error: 'Invalid Instagram handle.' });
+    }
     const userId = typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
-    const cacheMaxAge = req.query.cache_max_age || '7d';
-    const supportedCacheAges = new Set(['1d', '3d', '7d', '14d', '30d']);
+    const cacheMaxAge = req.query.cache_max_age;
 
     if (!userId) {
         return res.status(400).json({
@@ -1060,7 +1068,11 @@ app.get('/v1/instagram/basic-profile', authMiddleware, async (req, res) => {
         });
     }
 
-    if (!supportedCacheAges.has(cacheMaxAge)) {
+    if (!/^[1-9][0-9]{0,19}$/.test(userId)) {
+        return res.status(400).json({ success: false, error: 'Expected a positive numeric Instagram userId.' });
+    }
+
+    if (cacheMaxAge !== undefined && !instagramCacheAges.has(cacheMaxAge)) {
         return res.status(400).json({
             success: false,
             error: "400 Bad Request: 'cache_max_age' must be one of 1d, 3d, 7d, 14d, or 30d."
@@ -1077,80 +1089,42 @@ app.get('/v1/instagram/basic-profile', authMiddleware, async (req, res) => {
     }
 
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) {
-            throw new Error('Missing extraction API Key in environment');
-        }
+        let remaining = req.user.credits;
+        const { credits_charged: creditsCharged, ...profileData } = await getBasicProfile(
+            userId, cacheMaxAge, handle, async cost => {
+                remaining = await chargeProfile(req.user, cost);
+                if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
+            }
+        );
 
-        const targetUrl = new URL('https://api.scrapecreators.com/v1/instagram/basic-profile');
-        targetUrl.searchParams.set('userId', userId);
-        targetUrl.searchParams.set('cache_max_age', cacheMaxAge);
-
-        const response = await fetch(targetUrl, {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Accept': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000)
-        });
-
-        let payload;
-        try {
-            payload = await response.json();
-        } catch (parseError) {
-            throw new Error(`Extraction server returned invalid JSON (HTTP ${response.status})`);
-        }
-
-        if (!response.ok || payload.success === false) {
-            const serverError = payload.error || response.statusText || 'Failed to fetch Instagram basic profile';
-            const error = new Error(`Server Error: ${serverError}`);
-            error.statusCode = response.status;
-            throw error;
-        }
-
-        const creditsCharged = Number.isFinite(Number(payload.credits_charged))
-            ? Number(payload.credits_charged)
-            : costPerRequest;
-
-        if (creditsCharged < 0 || creditsCharged > 1) {
-            throw new Error('Server returned an invalid credit charge');
-        }
-
-        const {
-            success,
-            credits_remaining: ignoredCreditsRemaining,
-            credits_charged: ignoredCreditsCharged,
-            ...profileData
-        } = payload;
-
-        req.user.credits -= creditsCharged;
-
-        // [NEW] LOG SUCCESS
+        res.locals.profileLogged = true;
         await logApiRequest(req, '/v1/instagram/basic-profile', creditsCharged, { userId, cache_max_age: cacheMaxAge }, 200);
 
         return res.status(200).json({
             success: true,
-            credits_remaining: req.user.credits,
+            credits_remaining: remaining,
             credits_charged: creditsCharged,
             ...profileData
         });
     } catch (error) {
+        if (error instanceof ProfileBusyError) {
+            notifyProfileFailure({ stage: 'Queue', userId, statusCode: 503, errorMsg: error.message });
+            return res.set('Retry-After', '5').status(503).json({
+                success: false, credits_charged: 0, error: error.message
+            });
+        }
         const statusCode = error.name === 'TimeoutError'
             ? 504
             : (error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500);
-            
-        // White-labeled timeout message
-        const errorMessage = error.name === 'TimeoutError'
-            ? '504 Gateway Timeout: The extraction server took too long to respond.'
-            : error.message || 'Internal Server Error';
 
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/basic-profile',
-                params: { userId, cache_max_age: cacheMaxAge },
-                statusCode,
-                errorMsg: errorMessage
+        const errorMessage = statusCode === 403 && error.message === 'Insufficient credits.'
+            ? 'Insufficient credits.' : statusCode === 404 ? 'Instagram profile not found.'
+            : 'Unable to retrieve Instagram profile.';
+
+        if (statusCode !== 403 || error.message !== 'Insufficient credits.') {
+            notifyProfileFailure({
+                stage: 'Endpoint', userId, statusCode,
+                errorMsg: 'Basic profile request failed after lookup or credit processing.'
             });
         }
 
@@ -1159,837 +1133,352 @@ app.get('/v1/instagram/basic-profile', authMiddleware, async (req, res) => {
 
         return res.status(statusCode).json({
             success: false,
-            error: errorMessage
+            credits_charged: 0, error: errorMessage
         });
     }
 });
 
-// --- ENDPOINT 6: INSTAGRAM PROFILE (1 CREDIT) ---
-app.get('/v1/instagram/profile', authMiddleware, async (req, res) => {
-    const rawInput = req.query.username || req.query.user || req.query.handle;
+const { getProfile } = require('./src/services/instagram-full-profile');
+const { parseHandle } = require('./src/scrapers/instagram-full-profile');
+
+app.get('/v1/instagram/profile', async (req, res) => {
+    const handle = parseHandle(req.query.username || req.query.user || req.query.handle);
     const trim = req.query.trim === 'true';
-    const cacheMaxAge = req.query.cache_max_age || '7d';
-
-    if (!rawInput) {
-        return res.status(400).json({
-            success: false,
-            error: "400 Bad Request: Missing required parameter 'username' or 'handle'"
-        });
+    const age = req.query.cache_max_age;
+    if (!handle) return res.status(400).json({ success: false, error: 'Expected an Instagram handle or profile URL.' });
+    if (age !== undefined && !instagramCacheAges.has(age)) {
+        return res.status(400).json({ success: false, error: 'Invalid cache_max_age.' });
     }
+    if (req.user.credits < 1) return res.status(403).json({ success: false, error: 'Insufficient credits.' });
 
-    let cleanHandle = rawInput.trim().replace('@', '').split('?')[0].replace(/\/$/, '').toLowerCase();
-    if (cleanHandle.includes('instagram.com/')) {
-        cleanHandle = cleanHandle.split('instagram.com/')[1].split('/')[0];
-    }
-
-    const costPerRequest = 1;
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credit(s).`
-        });
-    }
-
+    const params = { handle, trim, cache_max_age: age };
+    const endpoint = '/v1/instagram/profile';
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v1/instagram/profile');
-        targetUrl.searchParams.append('handle', cleanHandle);
-        targetUrl.searchParams.append('cache_max_age', cacheMaxAge);
-        
-        if (trim) {
-            targetUrl.searchParams.append('trim', 'true');
-        }
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000)
+        let remaining = req.user.credits;
+        const result = await getProfile(handle, trim, age, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
         });
-
-        const payload = await response.json();
-
-        if (!response.ok || payload.success === false) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Failed to fetch Instagram profile'}`);
-        }
-
-        const responseData = {
-            user: payload.data?.user || payload.user || null
-        };
-        
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/profile', costPerRequest, { handle: cleanHandle, trim, cache_max_age: cacheMaxAge }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            cursor: payload.cursor || null,
-            ...responseData 
-        });
-
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : (error.statusCode || 500);
-        
-        // White-labeled timeout message
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond." 
-            : errorMessage;
-
-        if (statusCode >= 500 || statusCode === 403 || statusCode === 429) {
-            if (typeof notifyFailure === 'function') {
-                notifyFailure({
-                    endpoint: '/v1/instagram/profile',
-                    params: { handle: cleanHandle, trim, cache_max_age: cacheMaxAge },
-                    statusCode: statusCode,
-                    errorMsg: finalErrorMsg
-                });
-            }
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/profile', 0, { handle: cleanHandle, trim, cache_max_age: cacheMaxAge }, statusCode);
-
-        return res.status(statusCode).json({
-            success: false,
-            error: finalErrorMsg
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy ? error.message : statusCode === 403 ? 'Insufficient credits.' :
+            statusCode === 404 ? 'Instagram profile not found.' : 'Unable to retrieve Instagram profile.';
+        if (statusCode >= 500) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', handle, statusCode, errorMsg
         });
+        if (busy) res.set('Retry-After', '5');
+        else await logApiRequest(req, endpoint, 0, params, statusCode);
+        return res.status(statusCode).json({ success: false, credits_charged: 0, error: errorMsg });
     }
-}); 
+});
 
-// --- EXPRESS ROUTE: INSTAGRAM USER POSTS (v2 ARBITRAGE) ---
-app.get('/v1/instagram/user/posts', authMiddleware, async (req, res) => {
-    const handle = req.query.handle || req.query.username;
+const { getUserPosts } = require('./src/services/instagram-user-posts');
+
+app.get('/v1/instagram/user/posts', async (req, res) => {
+    const handle = parseHandle(req.query.handle || req.query.username);
     const cursor = req.query.next_max_id || req.query.cursor || null;
     const trim = req.query.trim === 'true';
-
-    if (!handle) {
-        return res.status(400).json({ 
-            success: false, 
-            error: "400 Bad Request: Missing required parameter 'handle'" 
-        });
+    const age = req.query.cache_max_age;
+    if (!handle) return res.status(400).json({ success: false, error: 'Expected an Instagram handle or profile URL.' });
+    if (cursor !== null && (typeof cursor !== 'string' || cursor.length > 4096 || !cursor.trim())) {
+        return res.status(400).json({ success: false, error: 'Invalid posts cursor.' });
     }
-
-    let cleanHandle = handle.split('?')[0].replace(/\/$/, '').replace('@', '');
-    if (cleanHandle.includes('instagram.com/')) {
-        cleanHandle = cleanHandle.split('instagram.com/')[1].split('/')[0];
+    if (age !== undefined && !instagramCacheAges.has(age)) {
+        return res.status(400).json({ success: false, error: 'Invalid cache_max_age.' });
     }
+    if (req.user.credits < 1) return res.status(403).json({ success: false, error: 'Insufficient credits.' });
 
-    const costPerRequest = 1; 
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credits.`
-        });
-    }
-
+    const endpoint = '/v1/instagram/user/posts';
+    const params = { handle, paginated: !!cursor, trim, cache_max_age: age };
+    const maxAgeMs = age ? parseInt(age, 10) * 86400000 : undefined;
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v2/instagram/user/posts');
-        targetUrl.searchParams.append('handle', cleanHandle);
-        
-        if (cursor) {
-            targetUrl.searchParams.append('next_max_id', cursor);
-        }
-        if (trim) {
-            targetUrl.searchParams.append('trim', 'true');
-        }
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000)
+        let remaining = req.user.credits;
+        const result = await getUserPosts(handle, trim, cursor, maxAgeMs, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
         });
-
-        const payload = await response.json();
-
-        if (!response.ok || !payload.success) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Failed to fetch user posts'}`);
-        }
-
-        const responseData = {
-            user: payload.user || null,
-            post_count: payload.num_results || (payload.items ? payload.items.length : 0),
-            has_more: payload.more_available || false,
-            next_cursor: payload.next_max_id || null, 
-            posts: payload.items || [] 
-        };
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/user/posts', costPerRequest, { handle: cleanHandle, cursor, trim }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            ...responseData
-        });
-
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled timeout message
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond." 
-            : errorMessage;
-
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/user/posts',
-                params: { handle: cleanHandle, next_max_id: cursor, trim },
-                statusCode: statusCode,
-                errorMsg: finalErrorMsg
-            });
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/user/posts', 0, { handle: cleanHandle, cursor, trim }, statusCode);
-
-        return res.status(statusCode).json({ 
-            success: false, 
-            error: finalErrorMsg 
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy || [400, 403, 404, 409].includes(statusCode)
+            ? error.message : 'Unable to retrieve Instagram posts.';
+        if (statusCode >= 500) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', posts: true, handle, statusCode, errorMsg
         });
+        if (busy) res.set('Retry-After', '5');
+        else await logApiRequest(req, endpoint, 0, params, statusCode);
+        return res.status(statusCode).json({ success: false, credits_charged: 0, error: errorMsg });
     }
 });
 
-// --- EXPRESS ROUTE: INSTAGRAM USER HIGHLIGHTS (ARBITRAGE) ---
-// --- ENDPOINT 7: INSTAGRAM USER HIGHLIGHTS (2 CREDITS) ---
-app.get('/v1/instagram/user/highlights', authMiddleware, async (req, res) => {
+const { getHighlights } = require('./src/services/instagram-highlights');
+
+app.get('/v1/instagram/user/highlights', async (req, res) => {
+    const rawHandle = req.query.handle ?? req.query.username;
+    const handle = parseHandle(rawHandle);
     const userId = req.query.user_id;
-    const handle = req.query.handle || req.query.username;
-
-    if (!userId && !handle) {
-        return res.status(400).json({ 
-            success: false, 
-            error: "400 Bad Request: Missing required parameter. Provide either 'user_id' or 'handle'." 
-        });
+    const age = req.query.cache_max_age;
+    if ((!handle && rawHandle !== undefined) || (!handle && !userId) ||
+        (userId !== undefined && (typeof userId !== 'string' || !/^[1-9]\d{0,19}$/.test(userId)))) {
+        return res.status(400).json({ success: false, error: 'Expected a valid user_id, handle or Instagram profile URL.' });
     }
-
-    let cleanHandle = handle ? handle.split('?')[0].replace(/\/$/, '').replace('@', '') : null;
-    if (cleanHandle && cleanHandle.includes('instagram.com/')) {
-        cleanHandle = cleanHandle.split('instagram.com/')[1].split('/')[0];
+    if (age !== undefined && !instagramCacheAges.has(age)) {
+        return res.status(400).json({ success: false, error: 'Invalid cache_max_age.' });
     }
+    if (req.user.credits < 1) return res.status(403).json({ success: false, error: 'Insufficient credits.' });
 
-    const costPerRequest = 2;
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credits.`
-        });
-    }
-
+    const endpoint = '/v1/instagram/user/highlights';
+    const params = { user_id: userId, handle, cache_max_age: age };
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v1/instagram/user/highlights');
-        
-        if (userId) {
-            targetUrl.searchParams.append('user_id', userId);
-        } else if (cleanHandle) {
-            targetUrl.searchParams.append('handle', cleanHandle);
-        }
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000)
+        let remaining = req.user.credits;
+        const result = await getHighlights(handle, userId, age, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
         });
-
-        const payload = await response.json();
-
-        if (!response.ok || !payload.success) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Failed to fetch highlights'}`);
-        }
-
-        const highlights = payload.highlights || (payload.data && payload.data.highlights) || [];
-
-        const responseData = {
-            highlights_count: highlights.length,
-            highlights: highlights
-        };
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/user/highlights', costPerRequest, { user_id: userId, handle: cleanHandle }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            ...responseData
-        });
-
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond." 
-            : errorMessage;
-
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/user/highlights',
-                params: { user_id: userId, handle: cleanHandle },
-                statusCode: statusCode,
-                errorMsg: finalErrorMsg
-            });
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/user/highlights', 0, { user_id: userId, handle: cleanHandle }, statusCode);
-
-        return res.status(statusCode).json({ 
-            success: false, 
-            error: finalErrorMsg 
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy || [400, 403, 404, 409].includes(statusCode)
+            ? error.message : 'Unable to retrieve Instagram highlights.';
+        if (statusCode >= 500) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', highlights: true, handle, userId, statusCode, errorMsg
         });
+        if (busy) res.set('Retry-After', '5');
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return res.status(statusCode).json({ success: false, credits_charged: 0, error: errorMsg });
     }
 });
 
+const { parseShortcode } = require('./src/scrapers/instagram-post');
+const { getPostDetails } = require('./src/services/instagram-post');
 
-
-
-
-// --- ENDPOINT 9: INSTAGRAM POST (LEGACY) ---
-app.get('/v1/instagram/post', authMiddleware, async (req, res) => {
-    const { shortcode, region, trim, download_media, cache_max_age } = req.query;
-
-    if (!shortcode) {
-        return res.status(400).json({ 
-            success: false, 
-            error: "400 Bad Request: Missing required parameter 'shortcode'" 
-        });
+app.get('/v1/instagram/post', async (req, res) => {
+    const shortcode = parseShortcode(req.query.shortcode);
+    const { region, trim, download_media, cache_max_age } = req.query;
+    const badRequest = error => res.status(400).json({ success: false, credits_charged: 0, error });
+    if (!shortcode) return badRequest('Expected a shortcode or Instagram post URL.');
+    if (region !== undefined && (typeof region !== 'string' || !/^[a-z]{2}$/i.test(region))) {
+        return badRequest('Expected a two-letter region.');
     }
-
-    const isDownloadRequested = String(download_media).toLowerCase() === 'true';
-    const maxExpectedCost = isDownloadRequested ? 10 : 1;
-
-    if (req.user.credits < maxExpectedCost) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires up to ${maxExpectedCost} credits.`
-        });
-    }
-
-    const serverUrl = new URL('https://api.scrapecreators.com/v1/instagram/post');
-    
-    let targetUrl = shortcode;
-    if (!shortcode.startsWith('http')) {
-        targetUrl = `https://www.instagram.com/p/${shortcode}/`;
-    }
-    
-    serverUrl.searchParams.append('url', targetUrl);
-    if (region) serverUrl.searchParams.append('region', region);
-    if (trim) serverUrl.searchParams.append('trim', trim);
-    if (download_media) serverUrl.searchParams.append('download_media', download_media);
-    if (cache_max_age) serverUrl.searchParams.append('cache_max_age', cache_max_age);
-
-    try {
-        console.log(`[SignalQub] Calling extraction server for: ${targetUrl}`);
-
-        const response = await fetch(serverUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': process.env.SCRAPE_CREATORS_API_KEY, 
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(20000) 
-        });
-
-        const payload = await response.json();
-        
-        console.log(`[Extraction Response] Status: ${response.status}`, JSON.stringify(payload).substring(0, 250));
-
-        if (!response.ok || !payload.success) {
-            const statusCode = response.status === 200 ? 500 : response.status;
-            const rawError = payload.detail || payload.message || payload.error || "Unknown extraction error occurred.";
-            
-            let cleanErrorMsg = "500 Internal Server Error: Extraction failed. The engineering team has been notified.";
-
-            if (statusCode === 404) {
-                cleanErrorMsg = "404 Not Found: The requested Instagram post does not exist, was deleted, or the account is private.";
-            } else if (statusCode === 429) {
-                cleanErrorMsg = "429 Too Many Requests: Extraction rate limit exceeded. Please back off and retry.";
-            } else if (statusCode === 400 || statusCode === 422 || statusCode === 401 || statusCode === 403) {
-                // Completely swap out any provider branding
-                cleanErrorMsg = `${statusCode} Error: ${rawError.replace(/scrapecreators|upstream|provider/ig, 'SignalQub')}`;
-            } else if (statusCode >= 500) {
-                cleanErrorMsg = "500 Internal Server Error: Instagram anti-bot protection triggered. Please try again in a few moments.";
-            }
-
-            // [NEW] LOG FAILURE (Cost = 0) BEFORE EARLY RETURN
-            await logApiRequest(req, '/v1/instagram/post-legacy', 0, { shortcode, region, trim, download_media, cache_max_age }, statusCode);
-
-            return res.status(statusCode).json({
-                success: false,
-                error: cleanErrorMsg
-            });
+    for (const value of [trim, download_media]) {
+        if (value !== undefined && (typeof value !== 'string' || !/^(true|false)$/i.test(value))) {
+            return badRequest('Expected true or false for trim and download_media.');
         }
+    }
+    if (cache_max_age !== undefined && !instagramCacheAges.has(cache_max_age)) {
+        return badRequest('Invalid cache_max_age.');
+    }
+    if (req.user.credits < 1) {
+        return res.status(403).json({ success: false, credits_charged: 0, error: 'Insufficient credits.' });
+    }
 
-        const actualCreditsCharged = payload.credits_charged || 1;
-        req.user.credits -= actualCreditsCharged;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/post-legacy', actualCreditsCharged, { shortcode, region, trim, download_media, cache_max_age }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: actualCreditsCharged,
-            status: "success",
-            data: payload.data 
-        });
-
+    const endpoint = '/v1/instagram/post';
+    const params = { shortcode, region: region?.toUpperCase(), trim: trim?.toLowerCase() === 'true',
+        download_media: download_media?.toLowerCase() === 'true', cache_max_age };
+    try {
+        let remaining = req.user.credits;
+        const result = await getPostDetails(params, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining + cost > 200 && remaining <= 200) sequenzy.trackCreditDepletion(req.user, remaining);
+        }, req.user.credits);
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, status: 'success', credits_remaining: remaining, ...result });
     } catch (error) {
-        console.error('[SignalQub] Extraction Error:', error);
-        
-        const isTimeout = error.name === 'TimeoutError' || error.message === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction engine took too long to respond." 
-            : `500 Internal Server Error: The extraction failed. (${error.message})`;
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/post-legacy', 0, { shortcode, region, trim, download_media, cache_max_age }, statusCode);
-
-        return res.status(statusCode).json({ 
-            success: false, 
-            error: finalErrorMsg
-        });
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy ? error.message : statusCode === 404 ? 'Instagram post unavailable.' :
+            statusCode === 429 ? 'Rate limit exceeded. Please retry later.' :
+            statusCode === 403 && error.message === 'Insufficient credits.' ?
+                (params.download_media ? 'Insufficient credits. A fresh post with media download requires 11 credits.' : error.message) :
+            'Unable to retrieve Instagram post.';
+        if (busy) res.set('Retry-After', '5');
+        if (statusCode >= 500 || statusCode === 429 || statusCode === 401 ||
+            (statusCode === 403 && error.message !== 'Insufficient credits.')) {
+            notifyProfileFailure({ stage: busy ? 'Queue' : 'Endpoint', shortcode, statusCode, errorMsg });
+        }
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return res.status(statusCode).json({ success: false, credits_charged: 0, error: errorMsg });
     }
 });
 
+const { getTranscript } = require('./src/services/instagram-transcript');
 
-// --- ENDPOINT 10: INSTAGRAM TRANSCRIPT ---
-app.get('/v1/instagram/transcript', authMiddleware, async (req, res) => {
-    const { shortcode, cache_max_age } = req.query;
-
-    if (!shortcode) {
-        return res.status(400).json({ 
-            success: false, 
-            error: "400 Bad Request: Missing required parameter 'shortcode'" 
-        });
+app.get('/v1/instagram/transcript', async (req, res) => {
+    const shortcode = parseShortcode(req.query.shortcode);
+    const { cache_max_age } = req.query;
+    const badRequest = error => res.status(400).json({ success: false, credits_charged: 0, error });
+    if (!shortcode) return badRequest('Expected a shortcode or Instagram post URL.');
+    if (cache_max_age !== undefined && !instagramCacheAges.has(cache_max_age)) {
+        return badRequest('Invalid cache_max_age.');
+    }
+    if (req.user.credits < 1) {
+        return res.status(403).json({ success: false, credits_charged: 0, error: 'Insufficient credits.' });
     }
 
-    const costPerRequest = 2;
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. Transcripts require ${costPerRequest} credits.`
-        });
-    }
-
-    const serverUrl = new URL('https://api.scrapecreators.com/v2/instagram/media/transcript');
-    
-    let targetUrl = shortcode;
-    if (!shortcode.startsWith('http')) {
-        targetUrl = `https://www.instagram.com/p/${shortcode}/`;
-    }
-    
-    serverUrl.searchParams.append('url', targetUrl);
-    if (cache_max_age) serverUrl.searchParams.append('cache_max_age', cache_max_age);
-
+    const endpoint = '/v1/instagram/transcript';
+    const params = { shortcode, cache_max_age };
     try {
-        console.log(`[SignalQub] Requesting AI Transcript for: ${targetUrl}`);
-
-        const response = await fetch(serverUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': process.env.SCRAPE_CREATORS_API_KEY,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(35000) 
+        let remaining = req.user.credits;
+        const result = await getTranscript(params, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
         });
-
-        const payload = await response.json();
-
-        console.log(`[Server Transcript] Status: ${response.status}`, JSON.stringify(payload).substring(0, 200));
-
-        if (!response.ok || !payload.success) {
-            const statusCode = response.status === 200 ? 500 : response.status;
-            const rawError = payload.detail || payload.message || payload.error || "Failed to generate transcript.";
-            
-            let cleanErrorMsg = "500 Internal Server Error: AI Transcription failed. The engineering team has been notified.";
-
-            if (statusCode === 404) {
-                cleanErrorMsg = "404 Not Found: The requested video does not exist or the account is private.";
-            } else if (statusCode === 429) {
-                cleanErrorMsg = "429 Too Many Requests: Rate limit exceeded. Please back off and retry.";
-            } else if (statusCode === 400 || statusCode === 422 || statusCode === 401 || statusCode === 403) {
-                // White-label regex swap
-                cleanErrorMsg = `${statusCode} Error: ${rawError.replace(/scrapecreators|upstream|provider/ig, 'SignalQub')}`;
-            } else if (statusCode >= 500) {
-                cleanErrorMsg = "500 Internal Server Error: Video extraction or transcription process failed. Please ensure the video is under 2 minutes.";
-            }
-
-            // [NEW] LOG FAILURE (Cost = 0) BEFORE EARLY RETURN
-            await logApiRequest(req, '/v1/instagram/transcript', 0, { shortcode, cache_max_age }, statusCode);
-
-            return res.status(statusCode).json({
-                success: false,
-                error: cleanErrorMsg
-            });
-        }
-
-        const formattedTranscripts = (payload.transcripts || []).map(t => ({
-            id: t.id,
-            type: 'video', 
-            transcript: t.text || null
-        }));
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/transcript', costPerRequest, { shortcode, cache_max_age }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            status: "success",
-            data: {
-                shortcode: shortcode,
-                transcripts: formattedTranscripts
-            }
-        });
-
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, status: 'success', credits_remaining: remaining, ...result });
     } catch (error) {
-        console.error('[SignalQub] Transcript Error:', error);
-        
-        const isTimeout = error.name === 'TimeoutError' || error.message === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const errorMsg = isTimeout 
-            ? "504 Gateway Timeout: The AI transcription engine took too long to respond. The video may be too long or the queue is full."
-            : `500 Internal Server Error: ${error.message}`;
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/transcript', 0, { shortcode, cache_max_age }, statusCode);
-
-        return res.status(statusCode).json({ 
-            success: false, 
-            error: errorMsg 
-        });
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy ? error.message : statusCode === 422 ? 'No transcribable video found.' : statusCode === 404 ? 'Instagram post unavailable.' :
+            statusCode === 429 ? 'Rate limit exceeded. Please retry later.' :
+            statusCode === 403 && error.message === 'Insufficient credits.' ? error.message :
+            'Unable to retrieve Instagram transcript.';
+        if (busy) res.set('Retry-After', '5');
+        if (statusCode >= 500 || statusCode === 429 || statusCode === 401 ||
+            (statusCode === 403 && errorMsg !== 'Insufficient credits.')) {
+            notifyProfileFailure({ transcript: true, stage: busy ? 'Queue' : 'Endpoint', shortcode, statusCode, errorMsg });
+        }
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return res.status(statusCode).json({ success: false, credits_charged: 0, error: errorMsg });
     }
 });
 
-// --- 2. EXPRESS ROUTE ---
-// --- EXPRESS ROUTE: INSTAGRAM ARBITRAGE SEARCH ---
-// --- EXPRESS ROUTE: INSTAGRAM ARBITRAGE SEARCH ---
-// --- EXPRESS ROUTE: INSTAGRAM SEARCH ---
-app.get('/v1/instagram/search', authMiddleware, async (req, res) => {
-    const query = req.query.q || req.query.query;
-    
-    if (!query) {
-        return res.status(400).json({
-            success: false,
-            error: "400 Bad Request: Missing required parameter 'query'"
-        });
-    }
+const { searchQuery } = require('./src/scrapers/instagram-search');
+const { getInstagramSearch } = require('./src/services/instagram-search');
 
-    const costPerRequest = 2;
+app.get('/v1/instagram/search', async (req, res) => {
+    const input = searchQuery(req.query.q || req.query.query);
+    const age = req.query.cache_max_age;
+    const fail = (status, error) => res.status(status).json({ success: false, error, credits_charged: 0 });
+    if (!input) return fail(400, 'Provide a non-empty search term using q or query.');
+    if (age !== undefined && !instagramCacheAges.has(age)) return fail(400, 'Invalid cache_max_age.');
+    if (req.user.credits < 1) return fail(403, 'Insufficient credits. This request requires 1 credit.');
 
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credits.`
-        });
-    }
-
+    const endpoint = '/v1/instagram/search';
+    const params = { profile_url: !!input.handle, cache_max_age: age };
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v1/instagram/search');
-        targetUrl.searchParams.append('query', query);
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000) 
-        });
-
-        const payload = await response.json();
-
-        if (!response.ok || !payload.success) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Unknown Error'}`);
-        }
-
-        const scrapedContent = payload.data !== undefined ? payload.data : payload;
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/search', costPerRequest, { query }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            data: scrapedContent
-        });
-
+        let remaining = req.user.credits;
+        const result = await getInstagramSearch({ ...input, cache_max_age: age }, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
+        }, req.user.credits);
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond." 
-            : errorMessage;
-
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/search',
-                params: { query },
-                statusCode: statusCode,
-                errorMsg: finalErrorMsg
-            });
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/search', 0, { query }, statusCode);
-
-        return res.status(statusCode).json({
-            success: false,
-            error: finalErrorMsg
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = statusCode === 403 ? 'Insufficient credits.' : 'Unable to complete the search.';
+        if (busy) res.set('Retry-After', '5');
+        if (statusCode >= 500 || statusCode === 429) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', search: true, statusCode, errorMsg
         });
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return fail(statusCode, errorMsg);
     }
 });
 
 // --- EXPRESS ROUTE: INSTAGRAM TAGGED POSTS ---
-app.get('/v1/instagram/user/tagged-posts', authMiddleware, async (req, res) => {
-    const userId = req.query.user_id;
-    const cursor = req.query.cursor || null;
+const { validTaggedCursor } = require('./src/scrapers/instagram-tagged-posts');
+const { getTaggedPosts } = require('./src/services/instagram-tagged-posts');
 
-    if (!userId) {
-        return res.status(400).json({
-            success: false,
-            error: "400 Bad Request: Missing required parameter 'user_id'"
-        });
+app.get('/v1/instagram/user/tagged-posts', async (req, res) => {
+    const userId = typeof req.query.user_id === 'string' ? req.query.user_id.trim() : '';
+    const { cursor, cache_max_age: age } = req.query;
+    const fail = (status, error) => res.status(status).json({ success: false, error, credits_charged: 0 });
+    if (!/^[1-9]\d{0,19}$/.test(userId)) {
+        return fail(400, 'Provide user_id as a positive numeric Instagram user ID.');
     }
-
-    const costPerRequest = 2;
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credits.`
-        });
+    if (cursor !== undefined && !validTaggedCursor(cursor)) {
+        return fail(400, 'Use the cursor from the previous page, or omit cursor to start over.');
     }
+    if (age !== undefined && !instagramCacheAges.has(age)) return fail(400, 'Invalid cache_max_age.');
+    const insufficient = 'Insufficient credits. This request requires 1 credit.';
+    if (req.user.credits < 1) return fail(403, insufficient);
 
+    const endpoint = '/v1/instagram/user/tagged-posts';
+    const params = { user_id: userId, paginated: !!cursor, cache_max_age: age };
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v1/instagram/user/tagged-posts');
-        targetUrl.searchParams.append('user_id', userId);
-        if (cursor) {
-            targetUrl.searchParams.append('cursor', cursor);
-        }
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(15000)
-        });
-
-        const payload = await response.json();
-
-        if (!response.ok || !payload.success) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Failed to fetch tagged posts'}`);
-        }
-
-        const posts = payload.posts || (payload.data && payload.data.posts) || [];
-        const nextCursor = payload.cursor || (payload.data && payload.data.cursor) || null;
-        const hasMore = payload.has_more ?? (payload.data && payload.data.has_more) ?? false;
-
-        const responseData = {
-            posts: posts,
-            cursor: nextCursor,
-            has_more: hasMore
-        };
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/user/tagged-posts', costPerRequest, { user_id: userId, cursor }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            ...responseData
-        });
-
+        let remaining = req.user.credits;
+        const result = await getTaggedPosts({ userId, cursor, cache_max_age: age }, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining === 200) sequenzy.trackCreditDepletion(req.user, remaining);
+        }, req.user.credits);
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond." 
-            : errorMessage;
-
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/user/tagged-posts',
-                params: { user_id: userId, cursor },
-                statusCode: statusCode,
-                errorMsg: finalErrorMsg
-            });
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/user/tagged-posts', 0, { user_id: userId, cursor }, statusCode);
-
-        return res.status(statusCode).json({
-            success: false,
-            error: finalErrorMsg
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy ? 'Tagged posts queue is full.' :
+            statusCode === 403 ? insufficient :
+            statusCode === 400 && cursor ? 'Invalid or expired cursor. Restart pagination.' :
+            'Unable to retrieve tagged posts.';
+        if (busy) res.set('Retry-After', '5');
+        if (statusCode >= 500 || statusCode === 429) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', taggedPosts: true, userId, statusCode, errorMsg
         });
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return fail(statusCode, errorMsg);
     }
 });
 
-
 // --- EXPRESS ROUTE: INSTAGRAM POST COMMENTS ---
-app.get('/v1/instagram/post/comments', authMiddleware, async (req, res) => {
-    const postUrl = req.query.url;
-    const cursor = req.query.cursor || null;
-    const includeReplies = req.query.include_replies === 'true'; 
+const { getPostComments } = require('./src/services/instagram-comments');
+const { validCursor: validCommentCursor } = require('./src/scrapers/instagram-pagination');
+const { COMMENTS_WITH_REPLIES_COST } = require('./src/services/instagram-profile-credits');
 
-    if (!postUrl) {
-        return res.status(400).json({
-            success: false,
-            error: "400 Bad Request: Missing required parameter 'url'"
-        });
+app.get('/v1/instagram/post/comments', async (req, res) => {
+    const { url, cursor, include_replies, cache_max_age: age } = req.query;
+    const fail = (status, error) => res.status(status).json({ success: false, error, credits_charged: 0 });
+    const shortcode = typeof url === 'string' && /^https?:\/\//i.test(url.trim()) && parseShortcode(url);
+    if (!shortcode) return fail(400, 'Provide an Instagram post or reel URL in url.');
+    if (cursor !== undefined && !validCommentCursor(cursor)) {
+        return fail(400, 'Use the cursor from the previous page, or omit cursor to start over.');
     }
-
-    const costPerRequest = includeReplies ? 15 : 2;
-
-    if (req.user.credits < costPerRequest) {
-        return res.status(403).json({
-            success: false,
-            error: `403 Forbidden: Insufficient credits. This request requires ${costPerRequest} credits.`
-        });
+    if (include_replies !== undefined && (typeof include_replies !== 'string' || !/^(true|false)$/i.test(include_replies))) {
+        return fail(400, 'Set include_replies to true or false.');
     }
+    if (age !== undefined && !instagramCacheAges.has(age)) return fail(400, 'Invalid cache_max_age.');
 
+    const includeReplies = include_replies?.toLowerCase() === 'true';
+    const required = includeReplies ? COMMENTS_WITH_REPLIES_COST + ' credits' : '1 credit';
+    const endpoint = '/v1/instagram/post/comments';
+    const params = { shortcode, paginated: !!cursor, include_replies: includeReplies, cache_max_age: age };
     try {
-        const apiKey = process.env.SCRAPE_CREATORS_API_KEY;
-        if (!apiKey) throw new Error("Missing extraction API Key in environment");
-
-        const targetUrl = new URL('https://api.scrapecreators.com/v2/instagram/post/comments');
-        targetUrl.searchParams.append('url', postUrl);
-        
-        if (cursor) {
-            targetUrl.searchParams.append('cursor', cursor);
-        }
-        if (includeReplies) {
-            targetUrl.searchParams.append('include_replies', 'true');
-        }
-
-        const response = await fetch(targetUrl.toString(), {
-            method: 'GET',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(35000) 
-        });
-
-        const payload = await response.json();
-
-        if (!response.ok || !payload.success) {
-            throw new Error(`Server Error: ${payload.error || response.statusText || 'Failed to fetch comments'}`);
-        }
-
-        const comments = payload.comments || (payload.data && payload.data.comments) || [];
-        const nextCursor = payload.cursor || (payload.data && payload.data.cursor) || null;
-
-        const responseData = {
-            comments: comments,
-            cursor: nextCursor
-        };
-
-        req.user.credits -= costPerRequest;
-
-        // [NEW] LOG SUCCESS
-        await logApiRequest(req, '/v1/instagram/post/comments', costPerRequest, { url: postUrl, cursor, include_replies: includeReplies }, 200);
-
-        return res.status(200).json({
-            success: true,
-            credits_remaining: req.user.credits,
-            credits_charged: costPerRequest,
-            ...responseData
-        });
-
+        let remaining = req.user.credits;
+        const result = await getPostComments({ shortcode, cursor, includeReplies, cache_max_age: age }, async cost => {
+            remaining = await chargeProfile(req.user, cost);
+            if (remaining + cost > 200 && remaining <= 200) sequenzy.trackCreditDepletion(req.user, remaining);
+        }, req.user.credits);
+        res.locals.profileLogged = true;
+        await logApiRequest(req, endpoint, result.credits_charged, params, 200);
+        return res.status(200).json({ success: true, credits_remaining: remaining, ...result });
     } catch (error) {
-        const errorMessage = error.message || "Internal Server Error";
-        
-        const isTimeout = error.name === 'TimeoutError';
-        const statusCode = isTimeout ? 504 : 500;
-        
-        // White-labeled
-        const finalErrorMsg = isTimeout 
-            ? "504 Gateway Timeout: The extraction server took too long to respond. This is common when include_replies=true." 
-            : errorMessage;
-
-        if (typeof notifyFailure === 'function') {
-            notifyFailure({
-                endpoint: '/v1/instagram/post/comments',
-                params: { url: postUrl, cursor, include_replies: includeReplies },
-                statusCode: statusCode,
-                errorMsg: finalErrorMsg
-            });
-        }
-
-        // [NEW] LOG FAILURE (Cost = 0)
-        await logApiRequest(req, '/v1/instagram/post/comments', 0, { url: postUrl, cursor, include_replies: includeReplies }, statusCode);
-
-        return res.status(statusCode).json({
-            success: false,
-            error: finalErrorMsg
+        const busy = error instanceof ProfileBusyError;
+        const statusCode = busy ? 503 : error.name === 'TimeoutError' ? 504 : error.statusCode || 500;
+        const errorMsg = busy ? 'Comments queue is full.' :
+            statusCode === 403 ? 'Insufficient credits. This request requires ' + required + '.' :
+            statusCode === 400 && cursor ? 'Invalid or expired cursor. Restart pagination.' :
+            statusCode === 409 ? 'Comments changed. Restart pagination from the first page.' :
+            statusCode === 404 ? 'Instagram post unavailable.' : 'Unable to retrieve comments.';
+        if (busy) res.set('Retry-After', '5');
+        if (statusCode >= 500 || statusCode === 429) notifyProfileFailure({
+            stage: busy ? 'Queue' : 'Endpoint', comments: true, shortcode, statusCode, errorMsg
         });
+        await logApiRequest(req, endpoint, 0, params, statusCode);
+        return fail(statusCode, errorMsg);
     }
 });
 
@@ -10109,6 +9598,8 @@ app.get('/v1/threads/search/users', authMiddleware, async (req, res) => {
         });
     }
 });
+
+app.use('/v1', unexpectedApiError);
 
 // Catch-all for undefined API routes
 app.use((req, res) => {

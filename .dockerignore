@@ -1,0 +1,5 @@
+.env
+.instagram-posts/
+.git
+node_modules
+debug.log

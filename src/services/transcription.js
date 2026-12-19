@@ -1,32 +1,26 @@
 // src/services/transcription.js
 const { OpenAI, toFile } = require('openai');
 
-// Initialize with your API key from .env
-const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-});
+let openai;
 
 async function transcribeVideoBuffer(videoBuffer) {
     try {
-        // Convert the raw memory buffer into a File-like object OpenAI can read
-        // We name it 'video.mp4' so Whisper knows how to decode the audio track
+        openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 35000, maxRetries: 0 });
         const file = await toFile(videoBuffer, 'video.mp4');
 
         const response = await openai.audio.transcriptions.create({
             file: file,
             model: 'whisper-1',
-            response_format: 'text', // Returns raw string instead of a heavy JSON object
-            prompt: 'Please transcribe this Instagram video. It may contain slang or music.'
+            response_format: 'text'
         });
 
         // If the video is just music or silent, Whisper sometimes returns empty or "[Music]"
-        if (!response || response.trim() === "" || response.includes("[Music]")) {
+        if (!response || response.trim() === "" || /^\s*\[music\]\s*$/i.test(response)) {
             return null;
         }
 
         return response.trim();
-    } catch (error) {
-        console.error("[OpenAI Error]:", error.message);
+    } catch {
         throw new Error("Failed to transcribe video using AI.");
     }
 }

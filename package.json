@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "postinstall": "npx playwright install chromium",
-    "test": "echo \"No tests to run\""
+    "test": "node --test",
+    "bench:instagram": "node scripts/benchmark-instagram-basic.js"
   },
   "keywords": [],
   "author": "",

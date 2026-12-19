@@ -11,6 +11,12 @@ function parseMaxAgeToMs(maxAgeStr) {
 }
 
 const universalCacheMiddleware = (req, res, next) => {
+    // These routes cache data only on opt-in. Never cache the HTTP response
+    // with its caller-specific credit balance in browsers or intermediaries.
+    if (/^\/instagram\/(?:(?:basic-)?profile|post(?:\/comments)?|transcript|search|user\/(?:posts|tagged-posts|highlights))\/?$/i.test(req.path)) {
+        res.set('Cache-Control', 'private, no-store');
+        return next();
+    }
     // We intercept cache_max_age, but we DO NOT remove it from req.query
     // because some upstream providers (like ScrapeCreators) might also need it to save you costs.
     const { cache_max_age } = req.query;

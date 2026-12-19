@@ -1,18 +1,21 @@
 // src/utils/notifier.js
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
-async function notifyFailure({ endpoint, params, statusCode, errorMsg }) {
-    const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
+async function notifyFailure({ endpoint, params, statusCode, errorMsg, stage }) {
+    const legacy = process.env.WEBHOOK_URL;
+    const webhookUrl = process.env.DISCORD_WEBHOOK_URL ||
+        (stage && /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\//i.test(legacy) && legacy);
     
     if (!webhookUrl) {
         console.warn("⚠️ Discord webhook URL not set in .env");
-        return;
+        return false;
     }
 
     const payload = {
         username: "API Monitor",
+        allowed_mentions: { parse: [] },
         embeds: [{
-            title: `🚨 Endpoint Failure: ${endpoint}`,
+            title: `🚨 ${stage || 'Endpoint'} Failure: ${endpoint}`,
             color: 16711680, // Red color
             fields: [
                 { name: "Status Code", value: statusCode.toString(), inline: true },
@@ -24,14 +27,34 @@ async function notifyFailure({ endpoint, params, statusCode, errorMsg }) {
     };
 
     try {
-        await fetch(webhookUrl, {
+        const response = await fetch(webhookUrl, {
             method: 'POST',
+            signal: AbortSignal.timeout(5000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-    } catch (err) {
-        console.error("Failed to send Discord notification:", err);
+        if (!response.ok) console.error('Discord webhook rejected alert:', response.status);
+        return response.ok;
+    } catch {
+        console.error("Failed to send Discord notification");
+        return false;
     }
 }
 
-module.exports = { notifyFailure };
+// Suppress repeated alerts for the same stage without hiding a total outage.
+const lastAlert = new Map();
+function notifyProfileFailure({ stage, statusCode, errorMsg, userId, handle, posts, highlights, shortcode, transcript, search, taggedPosts, comments }) {
+    const endpoint = comments ? '/v1/instagram/post/comments' : taggedPosts ? '/v1/instagram/user/tagged-posts' :
+        search ? '/v1/instagram/search' : transcript ? '/v1/instagram/transcript' : shortcode ? '/v1/instagram/post' :
+        highlights ? '/v1/instagram/user/highlights' : posts ? '/v1/instagram/user/posts' :
+        handle ? '/v1/instagram/profile' : '/v1/instagram/basic-profile';
+    const key = endpoint + '/' + stage;
+    const now = Date.now();
+    if (now - (lastAlert.get(key) ?? 0) < 60000) return;
+    lastAlert.set(key, now);
+    return notifyFailure({
+        endpoint, params: search ? {} : shortcode ? { shortcode } : handle ? { handle } : { userId }, stage, statusCode, errorMsg
+    });
+}
+
+module.exports = { notifyFailure, notifyProfileFailure };

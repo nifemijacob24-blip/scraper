@@ -1,0 +1,18 @@
+[1219/133813.264:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/133820.064:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1219/133853.902:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/133900.453:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1219/133911.809:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/133918.598:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1219/134500.844:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/134507.651:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1219/134525.050:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/134557.007:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/134742.291:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/134755.133:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/135006.687:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/144411.340:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/160441.849:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/160507.512:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1219/160514.413:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1219/160528.292:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
