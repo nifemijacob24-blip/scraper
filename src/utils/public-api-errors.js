@@ -1,6 +1,13 @@
 // Only known client guidance may pass through. Never serialize an upstream error,
 // request URL, stack, extra diagnostic fields or a provider's billing information.
 const guidance = new Set([
+    'Provide a YouTube handle, a 24-character channelId starting with UC, or a YouTube channel url. You can also pass any of these in q.',
+    'YouTube channel unavailable.',
+    'Provide a YouTube handle or a 24-character channelId starting with UC.',
+    'Set sort to latest, popular or oldest.',
+    'Set sort to newest or popular.',
+    'Set includeExtras and is_paid_promotions to true or false.',
+    'Invalid or expired continuationToken. Omit it to restart pagination.',
     'Provide an Instagram post or reel URL in url.',
     'Set include_replies to true or false.',
     'Comments changed. Restart pagination from the first page.',
@@ -100,12 +107,14 @@ function publicMessage(status, message, retryAfter) {
 }
 
 function publicApiErrors(req, res, next) {
+    const channel = /^\/youtube\/channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?\/?$/i.test(req.path);
+    if (channel) res.set('Cache-Control', 'private, no-store');
     const json = res.json.bind(res);
     res.json = body => {
         if (res.statusCode < 400 && body?.success !== false) return json(body);
         const error = publicMessage(res.statusCode, body?.error, res.get('Retry-After'));
         const safe = { success: false, error };
-        if (body?.credits_charged === 0) safe.credits_charged = 0;
+        if (channel || body?.credits_charged === 0) safe.credits_charged = 0;
         return json(safe);
     };
     next();

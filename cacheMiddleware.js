@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 
-// In-memory cache. For production, replace this with a Redis client.
-const globalCacheStore = {}; 
+const { createResultCache } = require('./src/services/result-cache');
+const globalCacheStore = createResultCache(512, 512 * 1024);
 
 function parseMaxAgeToMs(maxAgeStr) {
     if (!maxAgeStr) return 0;
@@ -13,7 +13,8 @@ function parseMaxAgeToMs(maxAgeStr) {
 const universalCacheMiddleware = (req, res, next) => {
     // These routes cache data only on opt-in. Never cache the HTTP response
     // with its caller-specific credit balance in browsers or intermediaries.
-    if (/^\/instagram\/(?:(?:basic-)?profile|post(?:\/comments)?|transcript|search|user\/(?:posts|tagged-posts|highlights))\/?$/i.test(req.path)) {
+    if (/^\/youtube\/channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?\/?$/i.test(req.path) ||
+        /^\/instagram\/(?:(?:basic-)?profile|post(?:\/comments)?|transcript|search|user\/(?:posts|tagged-posts|highlights))\/?$/i.test(req.path)) {
         res.set('Cache-Control', 'private, no-store');
         return next();
     }
@@ -42,9 +43,9 @@ const universalCacheMiddleware = (req, res, next) => {
     const cacheKey = `${endpointBase}_${hash}`;
 
     // 1. Check if we have valid cached data
-    if (globalCacheStore[cacheKey]) {
-        const cachedItem = globalCacheStore[cacheKey];
-        const currentAgeMs = Date.now() - cachedItem.timestamp;
+    const cachedItem = globalCacheStore.get(cacheKey);
+    if (cachedItem) {
+        const currentAgeMs = Date.now() - cachedItem.time;
 
         if (currentAgeMs <= maxAgeMs) {
             console.log(`[Cache Hit] Serving cached data for ${cacheKey}`);
@@ -56,6 +57,7 @@ const universalCacheMiddleware = (req, res, next) => {
                 ...cachedItem.data
             });
         }
+        globalCacheStore.delete(cacheKey);
     }
 
     // 2. Cache miss. Override res.json to capture the output when the route finishes
@@ -67,11 +69,7 @@ const universalCacheMiddleware = (req, res, next) => {
             // Strip out the dynamic billing metadata so it doesn't get hardcoded into the cache
             const { success, credits_remaining, credits_charged, ...dataToCache } = body;
             
-            globalCacheStore[cacheKey] = {
-                timestamp: Date.now(),
-                data: dataToCache
-            };
-            console.log(`[Cache Save] Stored data for ${cacheKey}`);
+            globalCacheStore.set(cacheKey, { time: Date.now(), data: dataToCache });
         }
         
         // Call the original res.json function to actually send the response to the user

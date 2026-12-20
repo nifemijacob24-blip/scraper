@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const { createHighlightsParser, validHighlights } = require('../scrapers/instagram-highlights');
 const { queues, backupSettings, getBasicProfile } = require('./instagram-basic-profile');
 const { createTimelineReader } = require('./instagram-full-profile');
@@ -24,7 +25,7 @@ async function scrapeCreators(handle, userId, age) {
 
 function createHighlightsLookup({ fallback = scrapeCreators, notify = notifyProfileFailure,
     profiles = getBasicProfile, runLookup = queues.runLookup, ...options } = {}) {
-    const cache = new Map();
+    const cache = createResultCache(128, 256 * 1024);
     const pending = new Map();
     const read = createTimelineReader({
         ...options, browser: null, parserFactory: createHighlightsParser,
@@ -41,9 +42,7 @@ function createHighlightsLookup({ fallback = scrapeCreators, notify = notifyProf
         const owner = result.user ?? highlights[0]?.owner;
         if (owner) profiles.rememberProfile(owner);
         const data = { highlights, highlights_count: highlights.length };
-        if (age && credits_charged && Buffer.byteLength(JSON.stringify(data)) <= 256 * 1024) {
-            cache.delete(key);
-            if (cache.size >= 128) cache.delete(cache.keys().next().value);
+        if (age && credits_charged) {
             cache.set(key, { data, time: Date.now() });
         }
         return { ...data, credits_charged };

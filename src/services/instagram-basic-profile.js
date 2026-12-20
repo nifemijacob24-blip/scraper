@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const axios = require('axios');
 const { resultCost } = require('./instagram-profile-credits');
 const { browserLookup, extractDocument, validHandle } = require('../scrapers/instagram-basic-browser');
@@ -103,12 +104,13 @@ function createProxyRoutes(primary, backup, backupName = 'Oxylabs') {
 
 const DAY = 86400000;
 function createLookup(direct = directLookup, fallback = scrapeCreators, browser = browserLookup,
-    { primary = process.env.PROXY_URL, backup, backupName, readPage, concurrency = 16, queueLimit = 32,
-        waitMs = 10000, browserConcurrency = 2, onFailure, queues } = {}) {
+    { primary = process.env.PROXY_URL, backup, backupName, readPage, concurrency = capacity.concurrency,
+        queueLimit = capacity.queueLimit, waitMs = capacity.waitMs, browserConcurrency = capacity.browserConcurrency,
+        onFailure, queues } = {}) {
     const runLookup = queues?.runLookup ?? createQueue(concurrency, queueLimit, waitMs);
-    const runBrowser = queues?.runBrowser ?? createQueue(browserConcurrency, concurrency, waitMs);
+    const runBrowser = queues?.runBrowser ?? createQueue(browserConcurrency, Math.min(4, concurrency), waitMs);
     const handles = new Map();
-    const cache = new Map();
+    const cache = createResultCache(1000, 128 * 1024);
     const pending = new Map();
     const publicRoutes = createProxyRoutes(primary, backup, backupName);
     const numericRoutes = createProxyRoutes(primary, backup, backupName);
@@ -177,8 +179,6 @@ function createLookup(direct = directLookup, fallback = scrapeCreators, browser 
         rememberProfile(data);
         // Provider cache hits have unknown age. Never reset their freshness window.
         if (age && charge === 1 && !data.cached) {
-            cache.delete(id);
-            if (cache.size >= 1000) cache.delete(cache.keys().next().value);
             cache.set(id, { data, time: Date.now() });
         }
         return { ...data, credits_charged: charge };
@@ -211,14 +211,14 @@ function setting(name, fallback, maximum) {
 
 const capacity = {
     concurrency: setting('IG_BASIC_CONCURRENCY', 16, 128),
-    queueLimit: setting('IG_BASIC_QUEUE_LIMIT', 32, 1000),
+    queueLimit: setting('IG_BASIC_QUEUE_LIMIT', 16, 1000),
     waitMs: setting('IG_BASIC_QUEUE_WAIT_MS', 10000, 60000),
-    browserConcurrency: setting('IG_BASIC_BROWSER_CONCURRENCY', 2, 8)
+    browserConcurrency: setting('IG_BASIC_BROWSER_CONCURRENCY', 1, 8)
 };
 
 const queues = {
     runLookup: createQueue(capacity.concurrency, capacity.queueLimit, capacity.waitMs),
-    runBrowser: createQueue(capacity.browserConcurrency, capacity.concurrency, capacity.waitMs)
+    runBrowser: createQueue(capacity.browserConcurrency, Math.min(4, capacity.concurrency), capacity.waitMs)
 };
 const profileProxy = basicProfileProxy(process.env.PROXY_URL, process.env.IG_BASIC_DECODO_PORT?.trim());
 const getBasicProfile = createLookup(directLookup, scrapeCreators, browserLookup, {

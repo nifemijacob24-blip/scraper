@@ -28,13 +28,15 @@ A two-letter `region` or `download_media=true` selects ScrapeCreators directly f
 
 Set `include_replies=true` to request replies directly from the managed service. A nonempty fresh page costs 15 customer credits total even when no comment has replies. Empty pages, failures, cache hits and simultaneous duplicates are free. Only the first page can use opt-in caching. Requests with and without replies have separate cache entries.
 
-Pass the URL-encoded `cursor` back with the same URL and reply setting. Stop at a null cursor. The public web cursor can replay comments in the managed API, so the first continuation uses public comment IDs to locate the boundary. It may require two managed requests for one customer page. Later cursors use the provider directly. If the boundary disappears, HTTP 409 tells the client to restart without a cursor. A rejected cursor returns HTTP 400.
+Pass the URL-encoded `cursor` back with the same URL and reply setting. Stop at a null cursor. The public web cursor can replay comments in the managed API, so the first continuation uses public comment IDs to locate the boundary. It may require two managed requests for one customer page. Later cursors use the provider directly. If the original sequence changes or disappears, HTTP 409 tells the client to restart without a cursor. A rejected cursor returns HTTP 400.
+
+When a managed comments response reports zero remaining credits or HTTP 402, this process pauses paid comments calls for five minutes. A completed page still goes through normal billing. During the pause, public first pages and eligible cache hits remain available. Requests that need another paid call return HTTP 503 with zero customer credits charged. The next managed request after the pause can try again.
 
 ## Reel transcripts
 
 `GET /v1/instagram/transcript?shortcode=DHsD6HGqJhp` accepts the same shortcode and URL forms as post details. It returns `data.shortcode` and `data.transcripts`, with an ID, type and spoken text per video. A fresh successful request costs one customer credit. Cache reads and writes require `cache_max_age`. Simultaneous identical requests share work.
 
-Set `OPENAI_API_KEY` in Azure to enable Whisper. The server downloads a public MP4 through Decodo or Rayobyte and sends the entire file to OpenAI for paid transcription. The B1 limits are two active video jobs, four waiting, a 30-second download timeout, 24 MiB per video and a two-minute duration limit for this path. Media stays in memory. Downloads can use substantial proxy bandwidth.
+Set `OPENAI_API_KEY` in Azure to enable Whisper. The server downloads a public MP4 through Decodo or Rayobyte and sends the entire file to OpenAI for paid transcription. The B1 limits are one active video job, two waiting, a 30-second download timeout, 24 MiB per video and a two-minute duration limit for this path. Media stays in memory. Downloads can use substantial proxy bandwidth.
 
 ScrapeCreators v2 handles carousels, unknown or longer durations, missing OpenAI configuration, failed retrieval and failed transcription. Long transcription is not explicitly enabled. A failed Whisper attempt followed by managed recovery may incur both provider costs. Confirmed image-only posts return 422. No usable speech means no customer debit. Never use a post description as a speech transcript.
 
@@ -77,9 +79,9 @@ Both routes share the following queues and proxy configuration. For the Decodo r
 | Environment variable | Default | Effect |
 | --- | ---: | --- |
 | IG_BASIC_CONCURRENCY | 16 | Maximum active distinct lookups, including provider and credit processing |
-| IG_BASIC_QUEUE_LIMIT | 32 | Maximum additional distinct lookups waiting for a slot |
+| IG_BASIC_QUEUE_LIMIT | 16 | Maximum additional distinct lookups waiting for a slot |
 | IG_BASIC_QUEUE_WAIT_MS | 10000 | Maximum wait for each queue, in milliseconds |
-| IG_BASIC_BROWSER_CONCURRENCY | 2 | Maximum browser launches running at once within the active lookups |
+| IG_BASIC_BROWSER_CONCURRENCY | 1 | Maximum browser launches running at once within the active lookups, with up to four waiting |
 
 Restart the process after changing settings. Authentication runs before the queue. Cache hits and matching in-flight lookups do not use another slot. Local overload returns HTTP 503 with `Retry-After: 5` and zero credits charged. Clients should retry after that delay with a small random offset and a bounded retry count. Increasing the queue absorbs bursts but cannot increase sustained throughput.
 
@@ -91,29 +93,17 @@ Run `npm test`, then `npm run bench:instagram -- 150 5000`. The benchmark sends 
 
 Start with ordinary traffic on one instance. Track successful fresh profiles per minute, 95th percentile latency, 503s, browser use, fallback charges and CPU and memory. Separate ID-only traffic and cache hits from fresh handle lookups. Check provider usage against costs before increasing capacity.
 
-## Azure App Service B1 trial for 500 fresh profiles per minute
+## Single Azure B1 instance
 
-The [Basic plan limit](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits#app-service-limits) is three instances. Check the actual running count in Azure. At 500 fresh requests per minute and five seconds per lookup, average demand is about 42 simultaneous lookups. With 20 slots on each of three instances, the expected occupancy is about 70% if traffic is evenly distributed. An average of 7.2 seconds would exhaust that capacity.
+Follow the [shared B1 budget](../AGENTS.md#azure-app-service-basic-b1-resource-budget). Rebuilt Instagram and YouTube endpoints share lookup slots. They share 64 MiB of serialized result data and keys with the universal cache, with a combined ceiling of 4,096 entries. The least recently used entries can be evicted before their requested maximum age. Earlier eviction means more fresh requests and potentially more provider calls.
 
-Trial settings for one B1 process serving one third of the traffic follow. Test with ordinary traffic before increasing the running instance count. Browser fallback is limited to one concurrent browser because memory is shared with the other endpoints.
+Use these values if existing Azure environment settings override the defaults.
 
 ```dotenv
-IG_BASIC_CONCURRENCY=20
-IG_BASIC_QUEUE_LIMIT=32
+IG_BASIC_CONCURRENCY=16
+IG_BASIC_QUEUE_LIMIT=16
 IG_BASIC_QUEUE_WAIT_MS=10000
 IG_BASIC_BROWSER_CONCURRENCY=1
 ```
 
-To repeat the offline trials, set these variables in a fresh PowerShell session.
-
-```powershell
-$env:IG_BASIC_BROWSER_CONCURRENCY = '1'
-$env:IG_BASIC_CONCURRENCY = '20'
-npm.cmd run bench:instagram -- 167 5000
-$env:IG_BASIC_CONCURRENCY = '60'
-npm.cmd run bench:instagram -- 500 5000
-```
-
-The second run models all traffic on a single local process. It does not emulate Azure hardware. The reported CPU and memory values apply only to the process running the test. Check proxy bandwidth, fallback frequency and database latency on the deployed endpoint. Debits for a single customer run in sequence within each process. Check performance with both one large customer and several customers.
-
-Caches, queues, learned handles and cooldowns live within each process. Send the handle with each request when available. Use shared caching and deduplication if repeated lookups across replicas become costly.
+Run `node scripts/benchmark-shared-lookups.js 150` for a two-minute offline Instagram and YouTube workload. The Basic tier supports up to three instances. Scaling out creates independent caches and queues and can duplicate paid work across instances. Verify the actual instance count and deployment metrics before raising the defaults.

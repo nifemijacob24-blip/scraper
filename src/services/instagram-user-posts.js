@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const { queues, backupSettings, getBasicProfile } = require('./instagram-basic-profile');
 const { createTimelineReader } = require('./instagram-full-profile');
 const { createPostsParser, parseContinuation } = require('../scrapers/instagram-user-posts');
@@ -61,14 +62,14 @@ async function resumePage(handle, trim, continuation, fallback) {
 
 function createPostsLookup({ fallback = providerPage, remember = getBasicProfile.rememberProfile,
     notify = notifyProfileFailure, ...options } = {}) {
-    const cache = new Map();
+    const cache = createResultCache(64, 1024 * 1024);
     const pending = new Map();
     const readTimeline = createTimelineReader({ ...options, parserFactory: createPostsParser,
         notify: event => notify({ ...event, posts: true }) });
 
     function invalidate(handle, staleCursor) {
-        for (const [key, entry] of cache) {
-            if (JSON.parse(key)[0] === handle && (!staleCursor || entry.data.next_cursor === staleCursor)) {
+        for (const key of cache.keys()) {
+            if (JSON.parse(key)[0] === handle && (!staleCursor || cache.get(key)?.data.next_cursor === staleCursor)) {
                 cache.delete(key);
             }
         }
@@ -99,9 +100,7 @@ function createPostsLookup({ fallback = providerPage, remember = getBasicProfile
         const credits_charged = resultCost(page);
         if (credits_charged) await onCharge?.(credits_charged);
         remember(page.user);
-        if (key && credits_charged && Buffer.byteLength(JSON.stringify(data)) <= 1024 * 1024) {
-            cache.delete(key);
-            if (cache.size >= 64) cache.delete(cache.keys().next().value);
+        if (key && credits_charged) {
             cache.set(key, { time: Date.now(), data });
         }
         return { ...data, credits_charged };

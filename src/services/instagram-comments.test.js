@@ -154,3 +154,52 @@ test('queue pressure never causes a provider call', async () => {
     const lookup = createCommentsLookup({ ...options, runLookup: async () => { throw new ProfileBusyError(); } });
     await assert.rejects(lookup(replies, assert.fail, 15), ProfileBusyError);
 });
+
+test('a new comment before the public page is safe, but a gap or reordering forces a free restart', async () => {
+    const newer = { id: '18114860837224231', text: 'New' };
+    let rows = [newer, first, second, third];
+    const lookup = createCommentsLookup({ ...options, fetchPage: async () => managed(rows) });
+    const { cursor } = await lookup(params, () => {}, 1);
+    const query = { shortcode, cursor };
+    assert.deepEqual((await lookup(query, () => {}, 1)).comments, [third]);
+    for (const changed of [[first, newer, second, third], [second, first, third], [second, third]]) {
+        rows = changed;
+        await assert.rejects(lookup(query, assert.fail, 1), { statusCode: 409 });
+    }
+});
+
+test('the last provider credit stops follow-up calls without interrupting free hits or public pages', async t => {
+    let now = 1000, calls = 0;
+    t.mock.method(Date, 'now', () => now);
+    const lookup = createCommentsLookup({ ...options, fetchPage: async ({ cursor }) => {
+        calls++;
+        if (cursor === 'next') return { ...managed([third]), credits_remaining: 0 };
+        return { ...managed([first, second], 'next'), credits_remaining: 0 };
+    } });
+    const { cursor } = await lookup(params, () => {}, 1);
+    await assert.rejects(lookup({ shortcode, cursor }, assert.fail, 1), { statusCode: 503, code: 'COMMENTS_QUOTA' });
+    await assert.rejects(lookup(replies, assert.fail, 15), { statusCode: 503 });
+    assert.equal((await lookup(params, assert.fail, 1)).credits_charged, 0);
+    assert.equal((await lookup({ shortcode }, n => assert.equal(n, 1), 1)).comments.length, 2);
+    assert.equal(calls, 1);
+    now += 300001;
+    const fresh = await lookup({ shortcode, cursor: 'next' }, n => assert.equal(n, 1), 1);
+    assert.equal(fresh.credits_charged, 1);
+    assert.equal(fresh.credits_remaining, undefined);
+    assert.equal(calls, 2);
+});
+
+test('a managed payment error is kept separate from the customer balance', async t => {
+    const old = process.env.SCRAPE_CREATORS_API_KEY;
+    process.env.SCRAPE_CREATORS_API_KEY = 'fixture';
+    t.after(() => {
+        if (old === undefined) delete process.env.SCRAPE_CREATORS_API_KEY;
+        else process.env.SCRAPE_CREATORS_API_KEY = old;
+    });
+    const mock = t.mock.method(global, 'fetch', async () => ({ ok: false, status: 402 }));
+    const lookup = createCommentsLookup({ ...options, fetchPage: undefined });
+    for (const query of [replies, { shortcode, cursor: 'next' }]) {
+        await assert.rejects(lookup(query, assert.fail, 15), { statusCode: 503, code: 'COMMENTS_QUOTA' });
+    }
+    assert.equal(mock.mock.callCount(), 1);
+});

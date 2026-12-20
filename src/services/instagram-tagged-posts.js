@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const { parseTaggedPage } = require('../scrapers/instagram-tagged-posts');
 const { createResultLookup } = require('./instagram-media');
 const { ProfileBusyError } = require('./instagram-capacity');
@@ -22,7 +23,7 @@ async function fetchTaggedPage(userId, cursor) {
 function createTaggedPostsLookup({ fetchPage = fetchTaggedPage, runLookup } = {}) {
     // The public profile timeline contains published posts, not tagged posts.
     // Only the managed tagged feed currently supplies the requested collection.
-    const cache = new Map();
+    const cache = createResultCache(64, 512 * 1024);
     const cacheKey = ({ userId, cursor }) => JSON.stringify([userId, cursor]);
     const firstPage = { failures: 0, resumeAt: 0 };
     const continuation = { failures: 0, resumeAt: 0 };

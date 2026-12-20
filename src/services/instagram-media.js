@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const { parseEmbed } = require('../scrapers/instagram-post');
 const { queues, publicHtml, profileProxy, createProxyRoutes } = require('./instagram-basic-profile');
 const { ProfileBusyError } = require('./instagram-capacity');
@@ -43,16 +44,15 @@ function createMediaLookup(extract, runLookup, freshCost) {
     });
 }
 
-function createResultLookup(extract, { cacheKey, cache = new Map(), runLookup = queues.runLookup, freshCost = () => 1 }) {
+function createResultLookup(extract, { cacheKey, cache = createResultCache(64, 512 * 1024),
+    runLookup = queues.runLookup, freshCost = () => 1 }) {
     const pending = new Map();
     async function load(params, key, onCharge, price) {
         const result = await extract(params);
         const data = result?.data;
         const credits_charged = resultCost(result) ? price : 0;
         if (credits_charged) await onCharge(credits_charged);
-        if (params.cache_max_age && credits_charged && Buffer.byteLength(JSON.stringify(data)) <= 512 * 1024) {
-            cache.delete(key);
-            if (cache.size >= 64) cache.delete(cache.keys().next().value);
+        if (params.cache_max_age && credits_charged) {
             cache.set(key, { data, time: Date.now() });
         }
         return { data, credits_charged };

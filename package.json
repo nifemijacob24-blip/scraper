@@ -7,6 +7,7 @@
     "start": "node server.js",
     "postinstall": "npx playwright install chromium",
     "test": "node --test",
+    "test:morning": "node scripts/morning-endpoints.js",
     "bench:instagram": "node scripts/benchmark-instagram-basic.js"
   },
   "keywords": [],

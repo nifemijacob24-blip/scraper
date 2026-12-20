@@ -1,3 +1,4 @@
+const { createResultCache } = require('./result-cache');
 const { queues, profileProxy, backupSettings, createProxyRoutes, publicLookup, getBasicProfile } = require('./instagram-basic-profile');
 const { browserLookup } = require('../scrapers/instagram-basic-browser');
 const { createProfileParser } = require('../scrapers/instagram-full-profile');
@@ -67,7 +68,7 @@ function createTimelineReader({ readPage = publicLookup, browser = browserLookup
 
 function createProfileLookup({ fallback = scrapeCreators, remember = getBasicProfile.rememberProfile,
     ...options } = {}) {
-    const cache = new Map();
+    const cache = createResultCache(128, 1024 * 1024);
     const pending = new Map();
     const readTimeline = createTimelineReader(options);
 
@@ -82,14 +83,8 @@ function createProfileLookup({ fallback = scrapeCreators, remember = getBasicPro
         if (credits_charged) await onCharge?.(credits_charged);
         remember(user);
         const data = { user, cursor: cursor ?? null };
-        // Full timelines are larger than basic profiles. Bound the cache by serialized bytes.
         if (age && credits_charged && !cached) {
-            const bytes = Buffer.byteLength(JSON.stringify(data));
-            if (bytes <= 1024 * 1024) {
-                cache.delete(key);
-                while (cache.size >= 128) cache.delete(cache.keys().next().value);
-                cache.set(key, { data, time: Date.now() });
-            }
+            cache.set(key, { data, time: Date.now() });
         }
         return { ...data, credits_charged };
     }

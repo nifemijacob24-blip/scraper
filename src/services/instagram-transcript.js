@@ -6,7 +6,7 @@ const { transcribeVideoBuffer } = require('./transcription');
 const { notifyProfileFailure } = require('../utils/notifier');
 
 // Bound memory separately from the shared Instagram queue on the B1 instance.
-const runVideo = createQueue(2, 4, 10000);
+const runVideo = createQueue(1, 2, 10000);
 
 async function downloadVideo(source, proxy) {
     const url = new URL(source);

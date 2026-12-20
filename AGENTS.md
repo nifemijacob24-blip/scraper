@@ -16,6 +16,23 @@ These rules apply to every platform in this repository. Serve reliable public da
 - Prefer a lightweight HTTP request through Axios and the configured proxy. Read structured JSON from public responses, including data embedded in the initial document. If rendering is necessary, use the bounded Playwright path and inspect public JSON responses. Avoid unnecessary media downloads. Close browser resources and clear timers on every exit.
 - Respect login, challenge and private-content boundaries. Never treat an error page, a mismatched account or an incomplete result as success just because HTTP returned 200. Validate identity, required fields and pagination. Distinguish a genuine empty feed from a failed extraction. Never invent unavailable fields or report missing counts as zero.
 
+## Azure App Service Basic B1 resource budget
+
+Design and benchmark for **one running Linux B1 instance** with one Node.js process. [Microsoft lists B1](https://azure.microsoft.com/en-us/pricing/details/app-service/linux/) with 1 vCPU, 1.75 GB RAM and 10 GB plan storage. The [Basic scale-out limit](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits#app-service-limits) is three instances. Count additional instances only after checking the actual deployment.
+
+| Shared resource | Default per process |
+| --- | --- |
+| Distinct fresh lookups | 16 active, 16 waiting, 10 seconds maximum queue wait |
+| Browser work within those lookups | 1 active, up to 4 waiting |
+| Video transcription within those lookups | 1 active, 2 waiting, 24 MiB per download, 120 seconds of media |
+| Combined result cache | 64 MiB of serialized JSON and keys, 4,096 entries, at most 1 MiB per result |
+
+- All new and rebuilt endpoints must reuse the [shared lookup and browser queues](src/services/instagram-basic-profile.js). Enter once per distinct miss. Never reserve an independent set of 16 workers per endpoint. Keep CPU-heavy work bounded and leave memory for Chromium, buffers, JSON parsing, the runtime and other apps on the plan.
+- Use [createResultCache](src/services/result-cache.js) with an endpoint-specific entry count and byte limit. The shared budget evicts least recently used data across routes. Keep the endpoint's age checks and billing rules. An allowed cache age is a maximum, not a guarantee that an entry will remain resident.
+- Keep media, debug files and request histories off persistent storage. Bound temporary files and clean them up on every exit. Keep scheduled benchmarks and the morning suite off the production request process.
+- Record effective Azure settings before tuning. The shared limits use `IG_BASIC_CONCURRENCY`, `IG_BASIC_QUEUE_LIMIT`, `IG_BASIC_QUEUE_WAIT_MS` and `IG_BASIC_BROWSER_CONCURRENCY`. Existing settings override defaults. Recheck limits when adding workers or scaling out because each process has its own queue, cache and in-flight requests.
+- Run `node scripts/benchmark-shared-lookups.js 150` after capacity changes. Report completed requests, rejections, p95 latency, CPU and peak RSS. This local simulation omits real database, proxy, browser and media work. Verify total instance memory, CPU, 503s, latency and provider costs under the deployed traffic mix before promising throughput.
+
 ## Provider order and cost control
 
 | Order | Role | Configuration |
@@ -71,6 +88,10 @@ These rules apply to every platform in this repository. Serve reliable public da
 - Keep secrets in local `.env` and Azure App Service settings. Never print, commit or send keys, passwords, webhook URLs, proxy credentials, full request objects or unsanitized upstream errors. Use simulated Discord and database calls for tests.
 
 ## Verification and handoff
+
+For every endpoint rebuild, report the elapsed scrape time for Decodo and Rayobyte separately. Time each attempt through extraction and validation with a monotonic clock. Identify the channel or other public fixture, options, page, sample size, failures and any skipped measurements. Keep proxy timing separate from end-to-end API latency and simulated throughput. Never infer deployed capacity from individual scrape times.
+
+Every new or rebuilt endpoint must ship with an offline `node:test` script in `src/services/<platform>-<endpoint>.test.js`. Name the method and route in the tests. Exercise the public response and mock external providers, billing and Discord. The [morning runner](scripts/morning-endpoints.js) automatically includes every `*.test.js` under `src`. Run `npm run test:morning -- --dry-run` before handoff to confirm discovery without sending Discord alerts.
 
 1. Add offline `node:test` coverage for success, invalid or partial results, proxy order, fallback, cooldowns, overload, billing, concurrency, cache opt-in and isolation, pagination and sanitized alerts. Mock paid services. Test priced options enabled, disabled and omitted, low balances, failed debits, free hits and shared duplicates. Inject simulated vendor errors and confirm no internal details reach customers.
 2. Run `node --check server.js`, `npm test` and `git diff --check`. Review new files and `git status --short` for accidental secrets or generated artifacts.
