@@ -5,7 +5,7 @@ const { decodeCursor, encodeCursor } = require('./youtube-cursor');
 
 function normalize(raw, target, managed) {
     const page = managed ? managedVideos(raw, target) : raw;
-    const videos = page.videos.map(video);
+    const videos = page.videos.map(row => video(row));
     return { videos, found: true, continuationToken: encodeCursor(target, managed, page, videos) };
 }
 

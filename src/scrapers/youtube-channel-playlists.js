@@ -112,4 +112,4 @@ function normalizePage(raw, target, managed) {
     return { playlists, channel, token, version: managed ? undefined : raw.version };
 }
 
-module.exports = { readPlaylists, firstPage, normalizePage };
+module.exports = { card, readPlaylists, firstPage, normalizePage };

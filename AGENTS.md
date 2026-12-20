@@ -39,9 +39,11 @@ Design and benchmark for **one running Linux B1 instance** with one Node.js proc
 | --- | --- | --- |
 | 1 | Our scraper through Decodo | `PROXY_URL` |
 | 2 | Our scraper through Rayobyte | `RAYOBYTE_PROXY_URL` |
-| 3 | The endpoint's existing managed fallback | ScrapeCreators uses `SCRAPE_CREATORS_API_KEY` |
+| 3 | ScrapeCreators for supported endpoints | `SCRAPE_CREATORS_API_KEY` |
 
-- Use the managed provider appropriate for the platform. Skip absent or duplicate backup configurations. Rayobyte takes precedence over legacy `OXYLABS_PROXY_URL`. Only one backup proxy should run. Stop on the first validated result.
+- For new and rebuilt endpoints, try Decodo first, then Rayobyte, then ScrapeCreators. Stop on the first validated result. Keep the third stage even when the goal is to reduce paid usage. If ScrapeCreators does not support an endpoint, document the platform's alternative.
+- Advance on temporary failures, generic upstream blocks, timeouts and incomplete or mismatched data. Respect private content and access controls. Stop on confirmed unavailability, invalid input, local overload or a failed debit. Never retry a paid lookup to fill optional fields.
+- Skip missing, duplicate or cooling-down providers. Rayobyte takes precedence over legacy `OXYLABS_PROXY_URL`. Only one backup proxy should run.
 - Keep proxy selection local to the request. Never overwrite the shared proxy URL to change one platform. Start each attempt with clean parser state. Use bounded timeouts and independent cooldowns per provider and lookup mode. The current policy pauses a provider for five minutes after three consecutive failures and resets its failure count on success.
 - Budget for the single Azure B1 instance. Share bounded queues and account for combined load across routes. Limit active requests, waiting requests, wait time, browsers and media processing. Cap download sizes and durations. Measure throughput under realistic load before quoting requests per minute.
 - Use a managed service directly only when an option requires a capability the public source cannot supply. Document that dependency and its cost. Avoid repeated paid work after an invalid input, confirmed unavailable resource or failed debit.

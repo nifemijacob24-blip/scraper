@@ -130,4 +130,4 @@ function normalizeShorts(raw, target, managed) {
         token: managed ? raw.continuationToken ?? null : raw.token };
 }
 
-module.exports = { firstPage, readShorts, normalizeShorts };
+module.exports = { card, firstPage, readShorts, normalizeShorts };

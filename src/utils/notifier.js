@@ -57,15 +57,15 @@ function notifyProfileFailure({ stage, statusCode, errorMsg, userId, handle, pos
     });
 }
 
-function notifyChannelFailure({ stage, statusCode, method = 'GET', videos, playlists, lives, posts, shorts }) {
-    const endpoint = '/v1/youtube/channel' + (shorts ? '/shorts' : posts ? '/community-posts' :
+function notifyChannelFailure({ stage, statusCode, method = 'GET', videos, playlists, lives, posts, shorts, video, transcript, search, comments }) {
+    const endpoint = comments ? '/v1/youtube/video/comments' : search ? '/v1/youtube/search' : transcript ? '/v1/youtube/transcript' : video ? '/v1/youtube/video' : '/v1/youtube/channel' + (shorts ? '/shorts' : posts ? '/community-posts' :
         lives ? '/lives' : playlists ? '/playlists' : videos ? '/videos' : '');
     const key = endpoint + '/' + stage;
     const now = Date.now();
     if (now - (lastAlert.get(key) ?? 0) < 60000) return;
     lastAlert.set(key, now);
     return notifyFailure({ endpoint, stage, statusCode, params: { platform: 'YouTube', method },
-        errorMsg: stage === 'Queue' ? 'Channel lookup capacity reached.' : 'Channel lookup failed.' });
+        errorMsg: stage === 'Queue' ? 'YouTube lookup capacity reached.' : 'YouTube lookup failed.' });
 }
 
 module.exports = { notifyFailure, notifyProfileFailure, notifyChannelFailure };

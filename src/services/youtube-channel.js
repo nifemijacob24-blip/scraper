@@ -14,9 +14,9 @@ const DAY = 86400000;
 function channelProxy(provider, feed) {
     if (!URL.canParse(provider.proxy)) return provider.proxy;
     const url = new URL(provider.proxy);
-    // The public Posts and Shorts tabs use the US English locale. Use Decodo's
+    // Public Posts, Shorts and watch pages use the US gateway. Use Decodo's
     // documented backconnect format only for plain residential logins.
-    if ((feed?.posts || feed?.shorts) && provider.name === 'Decodo' && url.hostname === 'gate.decodo.com' &&
+    if ((feed?.posts || feed?.shorts || feed?.transcript || feed?.comments || feed?.video) && provider.name === 'Decodo' && url.hostname === 'gate.decodo.com' &&
         url.username && url.password && Number(url.port) > 10000 && Number(url.port) <= 49999 &&
         !/^(?:user-)|-(?:country|region|state|city|session|asn|zip)-/i.test(url.username)) {
         url.port = '7000';
@@ -51,20 +51,23 @@ function createChannelLookup({ env = process.env, read = readChannelPage, fallba
     const { backup, backupName } = backupSettings(env);
     const providers = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName).filter(route => route.proxy);
     const videos = !!feed?.videos;
-    const apiKey = videos ? env.GETANYAPI_KEY : env.SCRAPE_CREATORS_API_KEY;
-    if (apiKey) providers.push({ name: videos ? 'GetAnyAPI' : 'ScrapeCreators' });
+    const anyApi = videos || feed?.search;
+    const apiKey = anyApi ? env.GETANYAPI_KEY : env.SCRAPE_CREATORS_API_KEY;
+    if (apiKey) providers.push({ name: anyApi ? 'GetAnyAPI' : 'ScrapeCreators' });
     const health = new Map();
     const cache = createResultCache(128, 128 * 1024);
     const pending = new Map();
 
     function alert(stage, statusCode, method) {
         Promise.resolve().then(() => notify({ stage, statusCode, method, videos,
-            playlists: !!feed?.playlists, lives: !!feed?.lives, posts: !!feed?.posts, shorts: !!feed?.shorts })).catch(() => {});
+            playlists: !!feed?.playlists, lives: !!feed?.lives, posts: !!feed?.posts, shorts: !!feed?.shorts,
+            comments: !!feed?.comments, search: !!feed?.search, transcript: !!feed?.transcript, video: !!feed?.video })).catch(() => {});
     }
 
     async function extract(target, age, method) {
         let statusCode = 502;
         for (const provider of providers) {
+            if (!provider.proxy && feed?.canFallback && !feed.canFallback(target)) continue;
             if (target.cursor && target.cursor.managed !== !provider.proxy) continue;
             const key = provider.name + '/' + target.kind + (target.cursor ? '/page' : '');
             const state = health.get(key) || { failures: 0, resumeAt: 0 };
@@ -92,6 +95,10 @@ function createChannelLookup({ env = process.env, read = readChannelPage, fallba
                 return { data, cost, cachedAt };
             } catch (error) {
                 if (error instanceof ProfileBusyError) throw error;
+                if (feed?.comments && error.commentsDisabled) {
+                    state.failures = 0;
+                    throw error;
+                }
                 if (feed && error.statusCode === 400) throw error;
                 statusCode = statusOf(error);
                 if (statusCode === 404) {

@@ -6,13 +6,13 @@ const invalid = () => { throw Error('Incomplete video page'); };
 const unavailable = () => { throw Object.assign(Error('Channel unavailable'), { statusCode: 404 }); };
 const expired = () => { throw Object.assign(Error('Invalid continuation'), { statusCode: 400 }); };
 
-function video(raw) {
+function video(raw, live = false) {
     const { id, title, views, publishedTime, lengthText } = raw;
     if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id) || typeof title !== 'string' || !title.trim() ||
         (views != null && (!Number.isSafeInteger(views) || views < 0)) ||
         (lengthText != null && typeof lengthText !== 'string') ||
         (publishedTime != null && typeof publishedTime !== 'string') ||
-        (!publishedTime && !lengthText && views == null)) invalid();
+        (!live && !publishedTime && !lengthText && views == null)) invalid();
     return { id, title, url: origin + '/watch?v=' + id, views: views ?? null,
         lengthText: lengthText || null, publishedTime: publishedTime || null };
 }
@@ -118,7 +118,7 @@ function managedVideos(payload, target) {
     const data = output?.data;
     if (output?.found !== true || !Array.isArray(data?.videos) || data.nextCursor === undefined ||
         (data.channelId && target.kind === 'channelId' && data.channelId !== target.value)) invalid();
-    return { videos: data.videos.map(video), token: data.nextCursor };
+    return { videos: data.videos.map(row => video(row)), token: data.nextCursor };
 }
 
 module.exports = { readVideos, managedVideos, firstPage, expired, video };

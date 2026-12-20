@@ -1,6 +1,22 @@
 // Only known client guidance may pass through. Never serialize an upstream error,
 // request URL, stack, extra diagnostic fields or a provider's billing information.
 const guidance = new Set([
+    'Provide subreddit, name or url as a community name, r/name or Reddit community URL.',
+    'Subreddit unavailable.',
+    'Set order to top or newest.',
+    'Comments are disabled for this video.',
+    'Provide a non-empty query of up to 500 characters.',
+    'Set sortBy to relevance or popular.',
+    'Set uploadDate to today, week, month or year.',
+    'Set type to all, video, shorts, channel, playlist or live.',
+    'Set duration to short, medium or long for video searches.',
+    'Set region to a two-letter country code such as US or NG.',
+    'Set includeExtras to true or false.',
+    'Provide a YouTube video or Short URL in url.',
+    'Set language to a two-letter language code such as en, es or fr.',
+    'YouTube video unavailable.',
+    'YouTube transcript unavailable.',
+    'Set language to a caption code such as en or en-US.',
     'Provide a YouTube handle, a 24-character channelId starting with UC, or a YouTube channel url. You can also pass any of these in q.',
     'YouTube channel unavailable.',
     'Provide a YouTube handle or a 24-character channelId starting with UC.',
@@ -107,14 +123,14 @@ function publicMessage(status, message, retryAfter) {
 }
 
 function publicApiErrors(req, res, next) {
-    const channel = /^\/youtube\/channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?\/?$/i.test(req.path);
-    if (channel) res.set('Cache-Control', 'private, no-store');
+    const privateRoute = /^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path);
+    if (privateRoute) res.set('Cache-Control', 'private, no-store');
     const json = res.json.bind(res);
     res.json = body => {
         if (res.statusCode < 400 && body?.success !== false) return json(body);
         const error = publicMessage(res.statusCode, body?.error, res.get('Retry-After'));
         const safe = { success: false, error };
-        if (channel || body?.credits_charged === 0) safe.credits_charged = 0;
+        if (privateRoute || body?.credits_charged === 0) safe.credits_charged = 0;
         return json(safe);
     };
     next();

@@ -7,6 +7,8 @@ function expired() {
 // Never send YouTube continuations to a paid provider or vice versa.
 const secret = process.env.YOUTUBE_CURSOR_SECRET || randomBytes(32);
 function prefixFor(target) {
+    if (target.comments) return 'ytm1.';
+    if (target.search) return 'ytq1.';
     if (target.shorts) return 'yts1.';
     if (target.posts) return 'ytc1.';
     return target.lives ? 'ytl1.' : target.playlists ? 'ytp1.' : 'ytv1.';
@@ -24,7 +26,7 @@ function decodeCursor(value, target) {
     if (typeof value !== 'string' || value.length > 14000 || !/^[\x21-\x7e]+$/.test(value)) expired();
     const prefix = prefixFor(target);
     if (!value.startsWith(prefix)) {
-        if (/^yt[vplcs]\d+\./.test(value)) expired();
+        if (/^yt[vplcsqm]\d+\./.test(value)) expired();
         // Pre-rebuild managed cursors were returned verbatim.
         if (!/^[\w%+/=.-]{8,8192}$/.test(value)) expired();
         return { managed: true, token: value };
