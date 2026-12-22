@@ -35,18 +35,21 @@ Design and benchmark for **one running Linux B1 instance** with one Node.js proc
 
 ## Provider order and cost control
 
+- For new and rebuilt endpoints, exclude any scraping method that takes more than 10 seconds through extraction and validation. Apply a 10-second maximum timeout per provider call. Skip slow proxy paths even when they return valid data. If neither proxy meets this limit, use ScrapeCreators alone where supported.
+
 | Order | Role | Configuration |
 | --- | --- | --- |
 | 1 | Our scraper through Decodo | `PROXY_URL` |
 | 2 | Our scraper through Rayobyte | `RAYOBYTE_PROXY_URL` |
 | 3 | ScrapeCreators for supported endpoints | `SCRAPE_CREATORS_API_KEY` |
 
-- For new and rebuilt endpoints, try Decodo first, then Rayobyte, then ScrapeCreators. Stop on the first validated result. Keep the third stage even when the goal is to reduce paid usage. If ScrapeCreators does not support an endpoint, document the platform's alternative.
+- The user authorizes live ScrapeCreators requests whenever needed for implementation, verification and normal endpoint operation. No additional approval is needed for those calls. Keep automated tests mocked, avoid unnecessary calls and report live verification costs. This authorization applies only to ScrapeCreators.
+- For new and rebuilt endpoints, check Decodo first, then Rayobyte. Stop on a validated result. If neither proxy yields usable results during verification, use ScrapeCreators alone for that endpoint or lookup mode. Skip failed proxy paths in production and document the decision. If working proxies fail during a request, fall back to ScrapeCreators alone. If unsupported, document the limitation and do not silently substitute another paid service.
 - Advance on temporary failures, generic upstream blocks, timeouts and incomplete or mismatched data. Respect private content and access controls. Stop on confirmed unavailability, invalid input, local overload or a failed debit. Never retry a paid lookup to fill optional fields.
 - Skip missing, duplicate or cooling-down providers. Rayobyte takes precedence over legacy `OXYLABS_PROXY_URL`. Only one backup proxy should run.
 - Keep proxy selection local to the request. Never overwrite the shared proxy URL to change one platform. Start each attempt with clean parser state. Use bounded timeouts and independent cooldowns per provider and lookup mode. The current policy pauses a provider for five minutes after three consecutive failures and resets its failure count on success.
 - Budget for the single Azure B1 instance. Share bounded queues and account for combined load across routes. Limit active requests, waiting requests, wait time, browsers and media processing. Cap download sizes and durations. Measure throughput under realistic load before quoting requests per minute.
-- Use a managed service directly only when an option requires a capability the public source cannot supply. Document that dependency and its cost. Avoid repeated paid work after an invalid input, confirmed unavailable resource or failed debit.
+- Use ScrapeCreators directly when both proxy paths fail verification or when an option requires a capability the public source cannot supply. Document that dependency and its cost. Avoid repeated paid work after an invalid input, confirmed unavailable resource or failed debit.
 - Local saturation must return HTTP 503 with `Retry-After: 5` and zero credits charged. Never send overflow to a paid provider or count queue pressure as proxy failure.
 
 ## Customer billing and caching
@@ -63,8 +66,8 @@ Design and benchmark for **one running Linux B1 instance** with one Node.js proc
 - Calculate prices from validated options. For an endpoint with the approved `download_media=true` surcharge, charge 1 + 10 = 11 credits once per fresh request, regardless of the number of files. Omitted or false adds nothing. Apply this surcharge only where the product rules specify it. Provider fees and retries never set the customer price.
 - Use a conditional database update that checks the current balance and handles concurrent debits. Charge the full amount once after validating the result and before publishing success or a cache entry. Never add a second debit via `req.user.credits -= ...`. Detect balance thresholds crossed by a multi-credit debit, including when the new balance falls below the threshold.
 - Return the customer's `credits_remaining` and `credits_charged`. Never forward a provider balance. Log the actual endpoint, safe parameters, cost and status once. Check the middleware's finish listener to avoid duplicate ledger entries.
-- **Fresh by default.** Without `cache_max_age`, skip result cache reads and writes and omit that parameter from provider calls. Identical simultaneous requests may share a live lookup. Keep different freshness policies separate.
-- Allow opt-in caching with `1d`, `3d`, `7d`, `14d` or `30d`. Reject invalid values. Bound cache size and include every result-changing option in the key. Enforce the requested age on reads. Never reset the age of a provider cache hit or store failures, credentials or billing metadata.
+- **Fresh by default.** Use a result cache only if the endpoint explicitly supports `cache_max_age` and the caller supplies a valid value. Otherwise bypass all result cache reads and writes, including universal middleware, and omit the parameter from provider calls. Never add caching to an unsupported endpoint by default. Forward the age only to providers that support it. Identical simultaneous requests may share a live lookup. Keep different freshness policies separate.
+- On supported endpoints, allow opt-in caching with `1d`, `3d`, `7d`, `14d` or `30d`. Reject invalid values. Bound cache size and include every result-changing option in the key. Enforce the requested age on reads. Never reset the age of a provider cache hit or store failures, credentials or billing metadata.
 - Use one cache layer per endpoint. Exclude service-managed routes from the universal cache and keep responses containing balances private with `Cache-Control: private, no-store`.
 - **Do not cache cursor pages or persist post history.** Only the first page of a cursor-based feed is eligible for opt-in caching. Preserve cursor aliases and treat provider cursors as opaque. Test page boundaries for repeated or skipped items. Document any provider dependency and its cost.
 
@@ -95,7 +98,7 @@ For every endpoint rebuild, report the elapsed scrape time for Decodo and Rayoby
 
 Every new or rebuilt endpoint must ship with an offline `node:test` script in `src/services/<platform>-<endpoint>.test.js`. Name the method and route in the tests. Exercise the public response and mock external providers, billing and Discord. The [morning runner](scripts/morning-endpoints.js) automatically includes every `*.test.js` under `src`. Run `npm run test:morning -- --dry-run` before handoff to confirm discovery without sending Discord alerts.
 
-1. Add offline `node:test` coverage for success, invalid or partial results, proxy order, fallback, cooldowns, overload, billing, concurrency, cache opt-in and isolation, pagination and sanitized alerts. Mock paid services. Test priced options enabled, disabled and omitted, low balances, failed debits, free hits and shared duplicates. Inject simulated vendor errors and confirm no internal details reach customers.
+1. Add offline `node:test` coverage for success, invalid or partial results, proxy order and fallback where applicable, proxy bypass for ScrapeCreators-only routes, cooldowns, overload, billing, concurrency, cache opt-in and isolation, pagination and sanitized alerts. Mock paid services. Test priced options enabled, disabled and omitted, low balances, failed debits, free hits and shared duplicates. Inject simulated vendor errors and confirm no internal details reach customers.
 2. Run `node --check server.js`, `npm test` and `git diff --check`. Review new files and `git status --short` for accidental secrets or generated artifacts.
-3. When live verification is in scope, test the primary with the paid fallback disabled, then simulate primary failure and verify the backup independently. Check actual fields and IDs. Keep paid calls limited and report their cost. Test Discord delivery separately from mocked alerts.
+3. When live verification is in scope and proxy paths are viable, test the primary with the paid fallback disabled, then simulate primary failure and verify the backup independently. Check actual fields and IDs. Keep paid calls limited and report their cost. Test Discord delivery separately from mocked alerts.
 4. Report what changed, how to call the endpoint, tests run, missing fields, fallback dependencies and remaining setup. Distinguish local tests, simulated throughput and deployed results. Do not push, deploy, purchase services or send external test alerts without authorization.

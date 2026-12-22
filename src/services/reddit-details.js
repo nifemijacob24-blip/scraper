@@ -4,11 +4,26 @@ const { resultCost } = require('./instagram-profile-credits');
 const { ProfileBusyError } = require('./instagram-capacity');
 const { createResultCache } = require('./result-cache');
 const { notifyFailure } = require('../utils/notifier');
-const { readDetails, readDirectory, snapshot, normalizeManaged } = require('../scrapers/reddit-details');
+const { readPublicPage, readDirectory, directoryIdentity, snapshot, normalizeManaged } = require('../scrapers/reddit-details');
+const { readDaily, dailyProfile } = require('../scrapers/reddit-details-daily');
 const { readBrowserDetails } = require('../scrapers/reddit-details-browser');
 
 const endpoint = '/v1/reddit/subreddit/details';
 const maxAge = age => parseInt(age, 10) * 86400000;
+
+function alertMessage(stage, status) {
+    if (stage === 'Queue') return 'Reddit lookup capacity reached. No paid fallback was attempted.';
+    if (stage === 'Endpoint') {
+        if (status === 404) return 'The requested community was unavailable.';
+        return 'Subreddit details lookup failed. No result was delivered.';
+    }
+    if (stage === 'ScrapeCreators' && [401, 402, 403].includes(status)) {
+        return 'Managed lookup rejected. Check provider access and available credits.';
+    }
+    if (status === 429) return 'Subreddit details provider rate limit reached.';
+    if (status === 504) return 'Subreddit details provider timed out.';
+    return 'Subreddit details provider failed to return a validated result.';
+}
 
 async function managedDetails(name, age, key) {
     const params = { subreddit: name };
@@ -31,19 +46,16 @@ function managedResult(name, raw, age, now) {
     return { data, cost, cachedAt: new Date(time).toISOString() };
 }
 
-function createLookup({ env = process.env, read = readDetails, fallback = managedDetails, run = queues.runLookup,
-    browser = readBrowserDetails, directory = readDirectory, runBrowser = queues.runBrowser,
+function createLookup({ env = process.env, read = readPublicPage, fallback = managedDetails, run = queues.runLookup,
+    browser = readBrowserDetails, directory = readDirectory, daily = readDaily, runBrowser = queues.runBrowser,
     notify = notifyFailure, now = Date.now } = {}) {
     const { backup, backupName } = backupSettings(env);
-    // Keep separate health counters so persistent HTML blocks don't disable
-    // a working browser path on the same proxy.
     const providers = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName)
-        .filter(p => p.proxy)
-        .flatMap(p => [
-            { ...p, name: p.name + ' Directory', directory: true },
-            { ...p, read },
-            { ...p, name: p.name + ' Browser', read: (name, proxy) => runBrowser(() => browser(name, proxy)) }
-        ]);
+        .filter(p => p.proxy);
+    for (const p of providers) {
+        p.directory = { failures: 0, resumeAt: 0 };
+        p.daily = { failures: 0, resumeAt: 0 };
+    }
     const apiKey = env.SCRAPE_CREATORS_API_KEY?.trim();
     if (apiKey) providers.push({ name: 'ScrapeCreators', failures: 0, resumeAt: 0 });
     const cache = createResultCache(128, 128 * 1024);
@@ -53,46 +65,78 @@ function createLookup({ env = process.env, read = readDetails, fallback = manage
     function alert(stage, statusCode, method) {
         if (alerts.get(stage) > now()) return;
         alerts.set(stage, now() + 60000);
-        Promise.resolve().then(() => notify({ endpoint, stage, statusCode,
-            params: { method, platform: 'Reddit' }, errorMsg: 'Subreddit lookup failed' })).catch(() => {});
+        const status = Number.isInteger(statusCode) && statusCode >= 400 && statusCode <= 599 ? statusCode : 502;
+        Promise.resolve().then(() => notify({ endpoint, stage, statusCode: status,
+            params: { method, platform: 'Reddit' }, errorMsg: alertMessage(stage, status) })).catch(() => {});
+    }
+
+    function failed(stage) {
+        if (++stage.failures >= 3) {
+            stage.resumeAt = now() + 300000;
+            stage.failures = 0;
+        }
+    }
+
+    async function live(name, proxy) {
+        const page = await read(name, proxy);
+        const data = page === null ? await runBrowser(() => browser(name, proxy)) : page;
+        return { data, cost: 1, cachedAt: null };
+    }
+
+    async function dated(name, age, p, method) {
+        let stage = 'Directory';
+        try {
+            const raw = await directory(name, p.proxy);
+            const record = snapshot(name, raw, now(), maxAge(age));
+            p.directory.failures = p.directory.resumeAt = 0;
+            if (record) return record;
+            const identity = directoryIdentity(name, raw, now());
+            if (!identity) return null;
+            if (now() < p.daily.resumeAt) return;
+            stage = 'Daily';
+            const html = await daily(identity, p.proxy);
+            const result = html && dailyProfile(identity, html, now(), maxAge(age));
+            p.daily.failures = p.daily.resumeAt = 0;
+            return result || null;
+        } catch (error) {
+            if (error instanceof ProfileBusyError) throw error;
+            const timeout = ['ERR_CANCELED', 'ETIMEDOUT', 'ECONNABORTED'].includes(error.code);
+            alert(p.name + ' ' + stage, error.response?.status ?? (timeout ? 504 : 502), method);
+            failed(stage === 'Daily' ? p.daily : p.directory);
+        }
     }
 
     async function extract(name, age, method) {
         let statusCode = 502;
         let checkDirectory = Boolean(age);
         for (const p of providers) {
+            // Only opt-in requests can check a dated record before a live lookup.
+            if (checkDirectory && p.proxy && now() >= p.directory.resumeAt) {
+                const record = await dated(name, age, p, method);
+                // A verified miss won't change on the other proxy. A failed
+                // request or cooldown still allows an independent retry.
+                if (record === null) checkDirectory = false;
+                if (record) return { data: record.data, cost: 0, cachedAt: new Date(record.time).toISOString() };
+            }
             if (now() < p.resumeAt) continue;
             try {
-                if (p.directory) {
-                    if (!checkDirectory) continue;
-                    const raw = await directory(name, p.proxy);
-                    const record = snapshot(name, raw, now(), maxAge(age));
-                    // The same directory will not have a newer copy on another proxy.
-                    checkDirectory = false;
-                    p.failures = p.resumeAt = 0;
-                    if (!record) continue;
-                    return { data: record.data, cost: 0, cachedAt: new Date(record.time).toISOString() };
-                }
                 const result = p.proxy
-                    ? { data: await p.read(name, p.proxy), cost: 1, cachedAt: null }
+                    ? await live(name, p.proxy)
                     : managedResult(name, await fallback(name, age, apiKey), age, now());
                 p.failures = p.resumeAt = 0;
                 return result;
             } catch (error) {
                 if (error instanceof ProfileBusyError) throw error;
                 const status = error.response?.status ?? error.statusCode;
-                if (!p.directory && (status === 404 || ['private', 'banned'].includes(error.response?.data?.reason))) {
+                if (status === 404 || ['private', 'banned'].includes(error.response?.data?.reason)) {
                     p.failures = 0;
                     throw Object.assign(Error(), { statusCode: 404 });
                 }
-                statusCode = error.name === 'TimeoutError' ||
-                    ['ERR_CANCELED', 'ETIMEDOUT', 'ECONNABORTED'].includes(error.code) ? 504 :
-                    [429, 504].includes(status) ? status : 502;
-                alert(p.name, Number.isInteger(status) && status >= 400 && status <= 599 ? status : statusCode, method);
-                if (++p.failures >= 3) {
-                    p.resumeAt = now() + 300000;
-                    p.failures = 0;
-                }
+                const timeout = error.name === 'TimeoutError' ||
+                    ['ERR_CANCELED', 'ETIMEDOUT', 'ECONNABORTED'].includes(error.code);
+                statusCode = timeout ? 504 : [429, 504].includes(status) ? status : 502;
+                alert(p.name, status ?? statusCode, method);
+                failed(p);
             }
         }
         throw Object.assign(Error(), { statusCode });

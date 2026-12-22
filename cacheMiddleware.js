@@ -13,7 +13,8 @@ function parseMaxAgeToMs(maxAgeStr) {
 const universalCacheMiddleware = (req, res, next) => {
     // These routes cache data only on opt-in. Never cache the HTTP response
     // with its caller-specific credit balance in browsers or intermediaries.
-    if (/^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path) ||
+    if (/^\/tiktok\/(?:profile(?:\/(?:videos|region))?|search\/(?:keyword|users)|user\/(?:followers|live)|video(?:\/(?:comments|transcript))?)\/?$/i.test(req.path) || /^\/google\/search\/?$/i.test(req.path) ||
+        /^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path) ||
         /^\/instagram\/(?:(?:basic-)?profile|post(?:\/comments)?|transcript|search|user\/(?:posts|tagged-posts|highlights))\/?$/i.test(req.path)) {
         res.set('Cache-Control', 'private, no-store');
         return next();

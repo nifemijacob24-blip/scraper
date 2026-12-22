@@ -16,3 +16,68 @@
 [1219/160507.512:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
 [1219/160514.413:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
 [1219/160528.292:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/132034.076:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/132056.601:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/132941.158:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/221757.211:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/221810.852:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/222857.235:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/223543.123:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/223552.765:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230021.508:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230044.243:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230102.286:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230116.756:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1221/230116.842:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230116.842:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230116.842:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[ba2d80:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230116.842:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[ba3480:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230119.123:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230137.077:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230148.951:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1221/230148.973:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230148.973:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230148.976:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[869d500:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230148.976:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[869dc00:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230151.930:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230151.930:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[869ca80:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230158.063:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1221/230214.814:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1221/230214.833:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230214.833:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230214.833:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[716ec80:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230214.833:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[7189180:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1221/230217.880:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1221/230217.881:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[7189500:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1222/131841.517:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131847.472:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131902.029:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131915.713:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131919.022:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131934.490:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131953.251:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/131958.826:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132004.483:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132011.353:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132037.666:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132044.639:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132054.445:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132104.390:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132114.481:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132133.976:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132143.666:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132230.624:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132237.192:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/132244.927:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/135341.277:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/135345.302:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/140326.665:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/140332.368:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222126.835:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222132.781:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222229.709:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222238.850:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222544.816:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222554.472:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222617.482:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/222627.405:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1

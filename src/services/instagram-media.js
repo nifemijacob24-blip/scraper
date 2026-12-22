@@ -45,7 +45,7 @@ function createMediaLookup(extract, runLookup, freshCost) {
 }
 
 function createResultLookup(extract, { cacheKey, cache = createResultCache(64, 512 * 1024),
-    runLookup = queues.runLookup, freshCost = () => 1 }) {
+    runLookup = queues.runLookup, freshCost = () => 1, formatHit }) {
     const pending = new Map();
     async function load(params, key, onCharge, price) {
         const result = await extract(params);
@@ -63,7 +63,7 @@ function createResultLookup(extract, { cacheKey, cache = createResultCache(64, 5
         const key = cacheKey(params);
         const hit = age && cache.get(key);
         if (hit && Date.now() - hit.time <= parseInt(age, 10) * 86400000) {
-            return { data: hit.data, credits_charged: 0 };
+            return { data: formatHit ? formatHit(hit.data, hit.time) : hit.data, credits_charged: 0 };
         }
         const requestKey = key + '/' + age;
         if (pending.has(requestKey)) return { ...await pending.get(requestKey), credits_charged: 0 };

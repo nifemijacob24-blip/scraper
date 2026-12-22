@@ -1,43 +1,8 @@
 const { chromium } = require('playwright');
-const cheerio = require('cheerio');
-const { publicFields, pageRules } = require('./reddit-details');
+const { communityPage, sidebar } = require('./reddit-details');
 
-const origin = 'https://old.reddit.com';
-const maxDocument = 2 * 1024 * 1024;
-
-// Only use the community sidebar for counts and rules. Posts and the
-// "users here now" counter describe different things.
-function sidebar(name, html) {
-    const $ = cheerio.load(html);
-    const box = $('.side .titlebox').first();
-    const display = box.find('.redditname a').first().text().trim().replace(/^\/?r\//i, '');
-    if (display.toLowerCase() !== name.toLowerCase() ||
-        /^(?:login|log in|challenge|access denied|blocked)\b/i.test($('title').text().trim()) ||
-        $('#private-subreddit, .interstitial, form[action*="captcha"]').length) {
-        throw Error('Unavailable sidebar');
-    }
-    const number = box.find('.subscribers .number').first().text().trim();
-    const id = box.find('[data-fullname^="t5_"]').first().attr('data-fullname') ||
-        $('#siteTable .thing[data-subreddit-fullname]').filter((_, el) =>
-            $(el).attr('data-subreddit')?.toLowerCase() === name.toLowerCase()
-        ).first().attr('data-subreddit-fullname');
-    const markdown = box.find('.usertext-body .md').first();
-    const fields = publicFields(name, {
-        subreddit_id: id, display_name: display,
-        subscribers: /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(number) ? Number(number.replaceAll(',', '')) : null,
-        created_at: box.find('.age time[datetime], .bottom time[datetime]').first().attr('datetime'),
-        description: $('meta[name="description"]').attr('content') || markdown.text().trim(),
-        icon_img: $('meta[property="og:image"]').attr('content'),
-        header_img: $('#header-img').attr('src'),
-        rules: pageRules($, markdown, name)
-    });
-    for (const key of ['icon_img', 'header_img']) {
-        const url = fields[key];
-        if (url?.startsWith('//')) fields[key] = 'https:' + url;
-        if (!fields[key]?.startsWith('https://')) fields[key] = null;
-    }
-    return fields;
-}
+const origin = 'https://www.reddit.com';
+const maxDocument = 4 * 1024 * 1024;
 
 async function readPage(page, name) {
     const target = origin + '/r/' + name + '/';
@@ -47,21 +12,34 @@ async function readPage(page, name) {
         const type = request.resourceType();
         const allowed = request.method() === 'GET' && (
             (type === 'document' && url.href === target && request.frame() === page.mainFrame()) ||
-            (type === 'script' && url.origin === 'https://www.redditstatic.com')
+            (type === 'script' && [origin, 'https://www.redditstatic.com'].includes(url.origin)) ||
+            (['xhr', 'fetch'].includes(type) && url.origin === origin)
         );
         return allowed ? route.fallback() : route.abort();
     });
     const doc = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 10000 });
     if (!doc?.ok()) throw Object.assign(Error('Page unavailable'), { statusCode: doc?.status() });
-    if (page.url() !== target || !doc.headers()['content-type']?.includes('text/html') ||
+    if (!doc.headers()['content-type']?.includes('text/html') ||
         Number(doc.headers()['content-length']) > maxDocument) throw Error('Unexpected document');
+    // The header and rules can render separately. Stop early on an interstitial.
+    const state = await page.waitForFunction(() => {
+        if ((document.forms.length && !document.querySelector('shreddit-app, shreddit-subreddit-header, .side .titlebox') &&
+            /challenge/i.test(document.documentElement.outerHTML)) ||
+            /prove your humanity|challenge|access denied|log in to reddit|request blocked/i.test(document.title) ||
+            document.querySelector('shreddit-interstitial, form[action*="captcha"], form[action*="challenge"], form input[name="challenge"]')) return 'blocked';
+        if (document.querySelector('shreddit-subreddit-header') &&
+            document.querySelector('shreddit-subreddit-rules [slot="title"], shreddit-subreddit-sidebar, [data-testid="community-details"]')) return 'modern';
+        if (document.querySelector('.side .titlebox .subscribers')) return 'classic';
+    }, undefined, { timeout: 6500, polling: 200 });
+    const layout = await state.jsonValue();
+    if (page.url() !== target || layout === 'blocked') throw Object.assign(Error('Community page unavailable'), { statusCode: 403 });
     const html = await page.evaluate(limit => {
         const source = document.documentElement.outerHTML;
         return source.length <= limit ? source : null;
     }, maxDocument);
     if (!html || Buffer.byteLength(html) > maxDocument) throw Error('Oversized document');
     if (page.url() !== target) throw Error('Unexpected navigation');
-    return sidebar(name, html);
+    return layout === 'modern' ? communityPage(name, html) : sidebar(name, html);
 }
 
 async function readBrowserDetails(name, proxyUrl, launcher = chromium) {

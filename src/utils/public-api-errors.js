@@ -1,6 +1,29 @@
 // Only known client guidance may pass through. Never serialize an upstream error,
 // request URL, stack, extra diagnostic fields or a provider's billing information.
 const guidance = new Set([
+    'Profile region requires fresh results. Omit cache_max_age.',
+    'Set sort_by to latest or popular.',
+    'Set include_pinned to true or false.',
+    'Use max_cursor from the previous page or omit it to start over.',
+    'Profile videos require fresh results. Omit cache_max_age.',
+    'Set get_transcript, trim and download_media to true or false.',
+    'Set use_ai_as_fallback to true or false.',
+    'TikTok transcripts require fresh results. Omit cache_max_age.',
+    'Live status requires fresh results. Omit cache_max_age.',
+    'Provide a TikTok video URL such as https://www.tiktok.com/@handle/video/123456789.',
+    'Set cursor to the number from the previous page or omit it to start over.',
+    'Video comments require fresh results. Omit cache_max_age.',
+    'Provide a TikTok handle or numeric user_id.',
+    'Provide a TikTok handle with up to 24 letters, numbers, underscores or periods.',
+    'Set user_id to a positive numeric TikTok ID.',
+    'Use min_time from the previous page or omit it to restart.',
+    'Followers require fresh results. Omit cache_max_age.',
+    'User search requires fresh results. Omit cache_max_age.',
+    'Set date_posted to yesterday, this-week, this-month, last-3-months, last-6-months or all-time.',
+    'Set sort_by to relevance, most-liked or date-posted.',
+    'Set trim to true or false.',
+    'Provide a non-empty search term in query.',
+    'Set date_posted to last-hour, last-day, last-week, last-month or last-year.',
     'Provide subreddit, name or url as a community name, r/name or Reddit community URL.',
     'Subreddit unavailable.',
     'Set order to top or newest.',
@@ -123,7 +146,8 @@ function publicMessage(status, message, retryAfter) {
 }
 
 function publicApiErrors(req, res, next) {
-    const privateRoute = /^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path);
+    const privateRoute = /^\/tiktok\/(?:profile(?:\/(?:videos|region))?|search\/(?:keyword|users)|user\/(?:followers|live)|video(?:\/(?:comments|transcript))?)\/?$/i.test(req.path) || /^\/google\/search\/?$/i.test(req.path) ||
+        /^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path);
     if (privateRoute) res.set('Cache-Control', 'private, no-store');
     const json = res.json.bind(res);
     res.json = body => {
