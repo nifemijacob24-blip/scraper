@@ -37,7 +37,7 @@ function createProfileDebit(db) {
     }
 
     return async function charge(user, cost) {
-        if (![1, POST_DOWNLOAD_COST, COMMENTS_WITH_REPLIES_COST].includes(cost)) throw new Error('Unexpected Instagram debit');
+        if (![1, 5, 10, POST_DOWNLOAD_COST, COMMENTS_WITH_REPLIES_COST].includes(cost)) throw new Error('Unexpected debit amount');
         const previous = pending.get(user.id);
         const task = (previous || Promise.resolve(user.credits))
             .catch(() => user.credits)

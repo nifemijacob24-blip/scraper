@@ -6,7 +6,7 @@ const { ProfileBusyError } = require('./instagram-capacity');
 const { universalCacheMiddleware } = require('../../cacheMiddleware');
 
 const user = { username: 'sample', id: '10000000000000001' };
-const options = { primary: 'first', backup: 'second', backupName: 'Rayobyte',
+const options = { primary: 'second', backup: 'first', backupName: 'Rayobyte',
     readPage: assert.fail, fallback: assert.fail, notify: assert.fail, remember: () => {} };
 const profile = searchQuery('https://www.instagram.com/Sample/?igsh=secret');
 
@@ -57,7 +57,7 @@ test('exact public lookup uses the backup and cools down failed primary', async 
         const response = await lookup(profile, () => {});
         assert.equal(response.data.users[0].id, user.id);
     }
-    assert.deepEqual(stages, ['Decodo', 'Decodo', 'Decodo']);
+    assert.deepEqual(stages, ['Rayobyte', 'Rayobyte', 'Rayobyte']);
 });
 
 test('managed exact lookup rejects unrelated results without charging', async () => {

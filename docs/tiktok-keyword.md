@@ -12,7 +12,7 @@ Send an authenticated GET /v1/tiktok/search/keyword?query=coffee. The response c
 | cursor | Omit initially. Return the previous cursor unchanged with the same filters until has_more is false. |
 | cache_max_age | Optional 1d, 3d, 7d, 14d or 30d on page one |
 
-[ScrapeCreators keyword search](https://docs.scrapecreators.com/v1/tiktok/search/keyword/) is the only source for every page. It uses SCRAPE_CREATORS_API_KEY and costs one provider credit per call. Both public proxies failed verification. Three consecutive temporary failures pause calls for five minutes. Duplicate video IDs within a page are removed. Rankings can change and videos can recur across pages.
+[GetAnyAPI](getanyapi.md) handles searches without a region. Regional searches retain the previous provider. Preserve the same filters when continuing a search. Duplicate IDs within a page are removed.
 
 Charge one customer credit per fresh successful page. Cache hits, shared duplicates and failures are free. Cache is local and opt-in. Cursor pages bypass reads and writes. No post history is retained.
 

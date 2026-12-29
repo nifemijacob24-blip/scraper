@@ -22,7 +22,7 @@ function html(rows = [first, second], overrides = {}) {
     const result = { data: { xig_polaris_media: media } };
     return '<script type="application/json">' + JSON.stringify({ result }) + '</script>';
 }
-const options = { primary: 'primary', backup: 'backup', backupName: 'Rayobyte',
+const options = { primary: 'backup', backup: 'primary', backupName: 'Rayobyte',
     read: async () => html(), fetchPage: assert.fail, notify: assert.fail };
 
 test('public comments require a matching, ungated post and complete pagination', () => {
@@ -53,7 +53,7 @@ test('backup recovers and the failed proxy cools down separately', async () => {
     }
     assert.equal(attempts.length, 7);
     assert.equal(alerts.length, 3);
-    assert.ok(alerts.every(event => event.comments && event.stage === 'Decodo'));
+    assert.ok(alerts.every(event => event.comments && event.stage === 'Rayobyte'));
     assert.doesNotMatch(JSON.stringify(alerts), /private proxy data/);
 });
 

@@ -6,7 +6,7 @@ The response contains success, credits_remaining, credits_charged, cursor, has_m
 
 The route has no cache_max_age option. Supplying it returns HTTP 400. Every fresh successful page costs one customer credit. Failed requests, provider cache hits and simultaneous duplicates sharing a lookup cost zero additional credits.
 
-[ScrapeCreators user search](https://docs.scrapecreators.com/v1/tiktok/search/users/) is the only provider. Set SCRAPE_CREATORS_API_KEY. Budget one provider credit per request. Three consecutive temporary failures pause lookups for five minutes.
+[GetAnyAPI](getanyapi.md) handles user search. Pass the returned cursor unchanged. Three consecutive temporary failures pause lookups for five minutes.
 
 ## Verification
 

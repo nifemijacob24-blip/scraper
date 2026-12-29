@@ -36,7 +36,7 @@ async function publicLookup(id, handle, proxyUrl, parse = extractDocument) {
     return parse(await publicHtml(handle.toLowerCase() + '/', proxyUrl), id, handle);
 }
 
-async function publicHtml(path, proxyUrl) {
+async function publicHtml(path, proxyUrl, signal = AbortSignal.timeout(8000)) {
     const response = await axios.get('https://www.instagram.com/' + path, {
         httpsAgent: agentFor(proxyUrl),
         proxy: false,
@@ -44,7 +44,7 @@ async function publicHtml(path, proxyUrl) {
         responseType: 'text',
         maxRedirects: 0,
         maxContentLength: 4 * 1024 * 1024,
-        signal: AbortSignal.timeout(8000)
+        signal
     });
     if (!response.headers['content-type']?.includes('text/html') ||
         /<title[^>]*>\s*(?:login|log in|challenge|checkpoint)\b/i.test(response.data)) {
@@ -96,9 +96,12 @@ function backupSettings(env) {
     return { backup: env.OXYLABS_PROXY_URL?.trim(), backupName: 'Oxylabs' };
 }
 
-function createProxyRoutes(primary, backup, backupName = 'Oxylabs') {
-    const routes = [{ name: 'Decodo', proxy: primary }];
-    if (backup && backup !== primary) routes.push({ name: backupName, proxy: backup });
+function createProxyRoutes(primary, backup, backupName = 'Oxylabs', preferred = 'Decodo') {
+    // Keep the provider name with its own gateway and port settings.
+    const decodo = { name: 'Decodo', proxy: primary };
+    const alternate = { name: backupName, proxy: backup };
+    const routes = backup && backupName === preferred ? [alternate, decodo] : [decodo, alternate];
+    if (!routes[1].proxy || routes[1].proxy === routes[0].proxy) routes.pop();
     return routes.map(route => ({ ...route, failures: 0, resumeAt: 0 }));
 }
 
@@ -112,8 +115,8 @@ function createLookup(direct = directLookup, fallback = scrapeCreators, browser 
     const handles = new Map();
     const cache = createResultCache(1000, 128 * 1024);
     const pending = new Map();
-    const publicRoutes = createProxyRoutes(primary, backup, backupName);
-    const numericRoutes = createProxyRoutes(primary, backup, backupName);
+    const publicRoutes = createProxyRoutes(primary, backup, backupName, 'Rayobyte');
+    const numericRoutes = createProxyRoutes(primary, backup, backupName, 'Rayobyte');
 
     // Other successful profile/search requests can supply a URL for an ID-only lookup.
     // The parser still verifies the ID against the live profile before using it.

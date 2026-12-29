@@ -6,7 +6,9 @@ function videosTarget({ handle, user_id, sort_by = 'latest', max_cursor, region,
     include_pinned = 'true', cache_max_age }) {
     const account = accountTarget(handle, user_id);
     if (!['latest', 'popular'].includes(sort_by)) throw Error('Set sort_by to latest or popular.');
-    if (max_cursor !== undefined && (typeof max_cursor !== 'string' || !/^\d{1,20}$/.test(max_cursor))) {
+    if (max_cursor !== undefined && (typeof max_cursor !== 'string' || (!/^\d{1,20}$/.test(max_cursor) &&
+        !(account.handle && !account.user_id && !region && sort_by === 'latest' && include_pinned === 'true' &&
+            require('../services/getanyapi').apiKey() && require('../scrapers/tiktok-search').validCursor(max_cursor))))) {
         throw Error('Use max_cursor from the previous page or omit it to start over.');
     }
     if (region !== undefined && (typeof region !== 'string' || !/^[a-z]{2}$/i.test(region))) {

@@ -6,7 +6,7 @@ Supply a TikTok video URL. Optionally provide a two-letter language and use_ai_a
 
 ## Retrieval and cost
 
-Full links go through Decodo then Rayobyte. Each attempt downloads the video page and one matching caption file via Axios. Both requests share a 9.6 second deadline. No browser, audio or video download is required. The service checks the video ID, restricts caption hosts, disables redirects and validates the caption format.
+Full links go through Rayobyte then Decodo. Each attempt downloads the video page and one matching caption file via Axios. Both requests share a 9.6 second deadline. No browser, audio or video download is required. The service checks the video ID, restricts caption hosts, disables redirects and validates the caption format.
 
 Short links and unresolved native captions use [ScrapeCreators](https://docs.scrapecreators.com/v1/tiktok/video/transcript/) with a 10-second timeout. Default provider pricing is one credit for native captions or eligible opt-in AI transcription up to two minutes. Long paid transcription is not enabled. A missing transcript is not a billable success. Sequential attempts and queue wait can exceed 10 seconds in total.
 

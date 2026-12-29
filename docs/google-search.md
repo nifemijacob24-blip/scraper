@@ -14,7 +14,7 @@ Each fresh successful page costs one customer credit. A cache hit, a concurrent 
 
 ## Retrieval and costs
 
-Google Search uses only [ScrapeCreators](https://docs.scrapecreators.com/v1/google/search/) with `SCRAPE_CREATORS_API_KEY`. Budget one provider credit per request. Each distinct cache miss makes at most one request. Cache age is enforced locally. Three consecutive temporary failures pause new provider calls for five minutes. Missing credentials or an active cooldown return HTTP 502 on a miss. Logs and alerts omit raw search terms.
+[GetAnyAPI](getanyapi.md) handles Google Search except for last-month filtering, which retains ScrapeCreators. Each distinct miss makes one request. The service enforces cache age locally and pauses a failing provider for five minutes after three consecutive failures.
 
 ## Verification
 

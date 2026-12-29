@@ -8,7 +8,7 @@ The response contains `success`, `user`, `stats`, `cached`, `cached_at`, `credit
 
 ## Retrieval and billing
 
-- Handle searches read TikTok's public creator embed over HTTP using Decodo, then Rayobyte if needed. Each attempt has a 9.6 second HTTP deadline and a 10 second validation budget. The combined request can take longer. No browser or media downloads are required.
+- Handle searches read TikTok's public creator embed over HTTP using Rayobyte, then Decodo if needed. Each attempt has a 9.6 second HTTP deadline and a 10 second validation budget. The combined request can take longer. No browser or media downloads are required.
 - [ScrapeCreators](https://docs.scrapecreators.com/v1/tiktok/profile/) is the last fallback when public attempts fail or are unavailable. ID-only lookups use it directly because the public embed needs a handle. A confirmed private profile stops the lookup with HTTP 404. Temporary failures trigger grouped Discord warnings. Three consecutive failures pause that provider for five minutes.
 - A fresh result costs one customer credit. Failed lookups, cache hits and concurrent duplicates sharing a lookup incur no additional charge. Omit `cache_max_age` for fresh results. To opt in, use `1d`, `3d`, `7d`, `14d` or `30d`.
 - Invalid input returns 400. Insufficient balance returns 403. Full local queues return 503 with `Retry-After: 5`. A managed rate limit returns 429 and a managed timeout returns 504.

@@ -10,7 +10,7 @@ const { universalCacheMiddleware } = require('../../cacheMiddleware');
 const { ProfileBusyError } = require('./instagram-capacity');
 
 const { readLive, readLiveHttp } = require('../scrapers/tiktok-live');
-const env = { PROXY_URL: 'primary', RAYOBYTE_PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { RAYOBYTE_PROXY_URL: 'primary', PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const target = liveTarget({ handle: ' @Example ' });
 const user = { uniqueId: 'example', id: '1234567890123456789', roomId: '5567890123456789012', status: 2 };
 const room = { title: 'Title', status: 2, startTime: 123, liveRoomStats: { userCount: 0 } };
@@ -43,7 +43,7 @@ test('try both HTTP providers first and render only a recognized shell, never a 
         return { status: calls.length === 1 ? 302 : 200, headers: { 'content-type': 'text/html' },
             data: '<script id="SIGI_STATE">{"LiveRoom":{}}</script>' };
     });
-    const lookup = createLive({ ...options, env: { PROXY_URL: 'http://first.test', RAYOBYTE_PROXY_URL: 'http://second.test' },
+    const lookup = createLive({ ...options, env: { RAYOBYTE_PROXY_URL: 'http://first.test', PROXY_URL: 'http://second.test' },
         read: readLiveHttp, browser: async (_, proxy) => { calls.push(proxy); return page; } });
     await lookup(target, charge, 1);
     assert.deepEqual(calls, ['http', 'http', 'http://second.test']);
@@ -72,7 +72,7 @@ test('GET /v1/tiktok/user/live is fresh, shares concurrent work and bills only v
     assert.equal(reads, 3);
 });
 
-test('Decodo then Rayobyte then managed, independent cooldowns and sanitized alerts', async t => {
+test('Rayobyte then Decodo then managed, independent cooldowns and sanitized alerts', async t => {
     let now = 1;
     const calls = [], alerts = [];
     t.mock.method(axios, 'get', async (url, config) => {
@@ -90,7 +90,7 @@ test('Decodo then Rayobyte then managed, independent cooldowns and sanitized ale
         } });
     for (let i = 0; i < 4; i++) await lookup(target, charge, 1);
     assert.deepEqual(calls, [...Array(3).fill(['primary', 'backup', 'paid']).flat(), 'paid']);
-    assert.deepEqual(alerts.map(e => e.stage), ['Decodo', 'Rayobyte']);
+    assert.deepEqual(alerts.map(e => e.stage), ['Rayobyte', 'Decodo']);
     assert.doesNotMatch(JSON.stringify(alerts), /fixture|secret|example/);
     now += 300001;
     await lookup(target, charge, 1);
@@ -165,6 +165,6 @@ test('GET /v1/tiktok/user/live HTTP validation, balance, queue overload, timeout
     assert.equal(paid, 1);
     assert.deepEqual(costs, [1]);
     assert.equal(logs.length, 8);
-    assert.deepEqual(alerts.map(a => a.stage), ['Queue', 'Decodo', 'Rayobyte', 'ScrapeCreators', 'Endpoint']);
+    assert.deepEqual(alerts.map(a => a.stage), ['Queue', 'Rayobyte', 'Decodo', 'ScrapeCreators', 'Endpoint']);
     assert.doesNotMatch(JSON.stringify([alerts, logs]), /secret|example|fixture/);
 });

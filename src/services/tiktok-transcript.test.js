@@ -10,7 +10,7 @@ const { universalCacheMiddleware } = require('../../cacheMiddleware');
 const { ProfileBusyError } = require('./instagram-capacity');
 
 const { readTranscript, captionUrl } = require('../scrapers/tiktok-transcript');
-const env = { PROXY_URL: 'primary', RAYOBYTE_PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { RAYOBYTE_PROXY_URL: 'primary', PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const url = 'https://www.tiktok.com/@fixture/video/7499229683859426602';
 const target = transcriptTarget({ url });
 const sample = { url, id: target.id, transcript: 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello' };
@@ -68,7 +68,7 @@ test('bad captions fail over in order, cool down independently and hide details 
         fetchPage: async () => { calls.push('paid'); return { ...sample, success: true }; } });
     for (let i = 0; i < 4; i++) await lookup(target, charge, 1);
     assert.deepEqual(calls, [...Array(3).fill(['primary', 'backup', 'paid']).flat(), 'paid']);
-    assert.deepEqual(alerts.map(a => a.stage), ['Decodo', 'Rayobyte']);
+    assert.deepEqual(alerts.map(a => a.stage), ['Rayobyte', 'Decodo']);
     assert.doesNotMatch(JSON.stringify(alerts), /fixture|secret|primary/);
     now = 300001;
     await lookup(target, charge, 1);
@@ -131,6 +131,6 @@ test('GET /v1/tiktok/video/transcript HTTP validation, low balance, overload and
     await send({ url, language: 'es' }, 504);
     assert.deepEqual(costs, [1]);
     assert.equal(logs.length, 9);
-    assert.deepEqual(alerts.map(a => a.stage), ['Queue', 'Decodo', 'Rayobyte', 'ScrapeCreators', 'Endpoint']);
+    assert.deepEqual(alerts.map(a => a.stage), ['Queue', 'Rayobyte', 'Decodo', 'ScrapeCreators', 'Endpoint']);
     assert.doesNotMatch(JSON.stringify([alerts, logs]), /secret|fixture/);
 });

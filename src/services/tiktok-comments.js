@@ -1,4 +1,4 @@
-const { createSearch } = require('./tiktok-search');
+const { createSearch } = require('./getanyapi-search');
 const { normalize } = require('../scrapers/tiktok-comments');
 const endpoint = '/v1/tiktok/video/comments';
 

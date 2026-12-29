@@ -19,7 +19,7 @@ const script = user => '<script type="application/json">' + JSON.stringify({
 }) + '</script>';
 const page = script(timeline) + script(account);
 
-test('Rayobyte takes the single backup slot and falls back to legacy configuration when unset', () => {
+test('Rayobyte takes precedence and falls back to legacy configuration when unset', () => {
     assert.equal(backupSettings({}).backup, undefined);
     const env = { RAYOBYTE_PROXY_URL: ' ray ', OXYLABS_PROXY_URL: 'oxy' };
     assert.deepEqual(backupSettings(env), { backup: 'ray', backupName: 'Rayobyte' });
@@ -27,13 +27,13 @@ test('Rayobyte takes the single backup slot and falls back to legacy configurati
         { backup: 'oxy', backupName: 'Oxylabs' });
 });
 
-test('basic and full profile use Rayobyte after Decodo and alert with the correct provider', async () => {
+test('basic and full profile use Decodo after Rayobyte and alert with the correct provider', async () => {
     const visits = [], alerts = [];
     const settings = { primary: 'decodo', ...backupSettings({ RAYOBYTE_PROXY_URL: 'ray' }) };
     const notify = event => alerts.push(event.stage);
     const basic = createLookup(async (id, proxy) => {
         visits.push(proxy);
-        if (proxy === 'ray') return account;
+        if (proxy === 'decodo') return account;
         throw Error('timeout');
     }, assert.fail, assert.fail, { ...settings, onFailure: notify });
     assert.equal((await basic('123', '7d')).pk, '123');
@@ -49,8 +49,8 @@ test('basic and full profile use Rayobyte after Decodo and alert with the correc
         }
     });
     await full('example', false, '7d');
-    assert.deepEqual(visits, ['decodo', 'ray', 'decodo', 'ray', 'scrapecreators']);
-    assert.deepEqual(alerts, ['Decodo', 'Decodo', 'Rayobyte']);
+    assert.deepEqual(visits, ['ray', 'decodo', 'ray', 'decodo', 'scrapecreators']);
+    assert.deepEqual(alerts, ['Rayobyte', 'Rayobyte', 'Decodo']);
 });
 
 test('full profile retries a Decodo timeout on Oxylabs with one debit and a fresh parser', async () => {

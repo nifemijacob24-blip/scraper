@@ -6,7 +6,7 @@ Each fresh verified lookup costs one customer credit, including confirmed offlin
 
 ## Routing
 
-1. Axios reads the public live page through Decodo using PROXY_URL, then Rayobyte using RAYOBYTE_PROXY_URL. The shared backup configuration also accepts OXYLABS_PROXY_URL when Rayobyte is absent. A valid SIGI_STATE response ends the lookup without launching Chromium or downloading playback media.
+1. Axios reads the public live page through Rayobyte using RAYOBYTE_PROXY_URL, then Decodo using PROXY_URL. The shared backup configuration also accepts OXYLABS_PROXY_URL when Rayobyte is absent. A valid SIGI_STATE response ends the lookup without launching Chromium or downloading playback media.
 2. If neither HTTP request succeeds, only proxies that returned a recognizable TikTok page without room information are eligible for Playwright. The browser uses the shared queue. Redirects and unrecognized documents are skipped. Private and gated rooms stop the lookup.
 3. [ScrapeCreators User Live](https://docs.scrapecreators.com/v1/tiktok/user/live/) uses SCRAPE_CREATORS_API_KEY and charges one provider credit per successful check.
 

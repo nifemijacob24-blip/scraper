@@ -11,6 +11,8 @@ function failure(statusCode, code) {
 }
 
 async function fetchComments({ shortcode, cursor, includeReplies }) {
+    const any = require('./getanyapi-instagram');
+    if (any.apiKey()) return any.comments({ shortcode, cursor, includeReplies }, any.apiKey());
     const key = process.env.SCRAPE_CREATORS_API_KEY;
     if (!key) throw failure(502);
     const url = new URL('https://api.scrapecreators.com/v2/instagram/post/comments');
@@ -19,7 +21,7 @@ async function fetchComments({ shortcode, cursor, includeReplies }) {
     if (includeReplies) url.searchParams.set('include_replies', 'true');
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(35000)
+        redirect: 'error', signal: AbortSignal.timeout(9800)
     });
     if (response.status === 402) throw failure(503, 'COMMENTS_QUOTA');
     if (!response.ok) throw failure([400, 404, 422, 429, 504].includes(response.status) ? response.status : 502);

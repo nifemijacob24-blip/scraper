@@ -39,12 +39,13 @@ Design and benchmark for **one running Linux B1 instance** with one Node.js proc
 
 | Order | Role | Configuration |
 | --- | --- | --- |
-| 1 | Our scraper through Decodo | `PROXY_URL` |
-| 2 | Our scraper through Rayobyte | `RAYOBYTE_PROXY_URL` |
+| 1 | Our scraper through Rayobyte | `RAYOBYTE_PROXY_URL` |
+| 2 | Our scraper through Decodo | `PROXY_URL` |
 | 3 | ScrapeCreators for supported endpoints | `SCRAPE_CREATORS_API_KEY` |
 
 - The user authorizes live ScrapeCreators requests whenever needed for implementation, verification and normal endpoint operation. No additional approval is needed for those calls. Keep automated tests mocked, avoid unnecessary calls and report live verification costs. This authorization applies only to ScrapeCreators.
-- For new and rebuilt endpoints, check Decodo first, then Rayobyte. Stop on a validated result. If neither proxy yields usable results during verification, use ScrapeCreators alone for that endpoint or lookup mode. Skip failed proxy paths in production and document the decision. If working proxies fail during a request, fall back to ScrapeCreators alone. If unsupported, document the limitation and do not silently substitute another paid service.
+- Follow this order for verification and production on every new or updated endpoint across all platforms. Skip unsupported providers and preserve single-proxy and managed-only modes. Leave unrelated routes unchanged.
+- Stop on a validated result. If neither proxy yields usable results during verification, use ScrapeCreators alone for that endpoint or lookup mode. Skip failed proxy paths in production and document the decision. If working proxies fail during a request, fall back to ScrapeCreators alone. If unsupported, document the limitation and do not silently substitute another paid service.
 - Advance on temporary failures, generic upstream blocks, timeouts and incomplete or mismatched data. Respect private content and access controls. Stop on confirmed unavailability, invalid input, local overload or a failed debit. Never retry a paid lookup to fill optional fields.
 - Skip missing, duplicate or cooling-down providers. Rayobyte takes precedence over legacy `OXYLABS_PROXY_URL`. Only one backup proxy should run.
 - Keep proxy selection local to the request. Never overwrite the shared proxy URL to change one platform. Start each attempt with clean parser state. Use bounded timeouts and independent cooldowns per provider and lookup mode. The current policy pauses a provider for five minutes after three consecutive failures and resets its failure count on success.

@@ -8,7 +8,7 @@ const { notifyProfileFailure } = require('../utils/notifier');
 // Each endpoint has independent proxy health, request sharing and cache state.
 function createPostReader({ primary = profileProxy, backup, backupName, read = publicHtml,
     path, parse, notify = notifyProfileFailure, prepare = async data => data }) {
-    const routes = createProxyRoutes(primary, backup, backupName);
+    const routes = createProxyRoutes(primary, backup, backupName, 'Rayobyte');
     return async function readPost({ shortcode, trim }) {
         for (const route of routes) {
             if (route.resumeAt > Date.now()) continue;

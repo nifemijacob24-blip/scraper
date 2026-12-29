@@ -5,7 +5,8 @@ const { videoTarget } = require('./video-url');
 
 function commentTarget({ url, trim = 'false', cursor = '0', cache_max_age }) {
     const video = videoTarget(url);
-    if (typeof cursor !== 'string' || !/^(0|[1-9]\d{0,14})$/.test(cursor)) {
+    if (typeof cursor !== 'string' || (!/^(0|[1-9]\d{0,14})$/.test(cursor) &&
+        !(require('../services/getanyapi').apiKey() && require('../scrapers/tiktok-search').validCursor(cursor)))) {
         throw Error('Set cursor to the number from the previous page or omit it to start over.');
     }
     if (!['true', 'false'].includes(trim)) throw Error('Set trim to true or false.');

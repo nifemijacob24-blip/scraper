@@ -12,11 +12,23 @@ For `GET /v1/instagram/basic-profile?userId=314216&handle=zuck`, send the handle
 
 `GET /v1/instagram/search?q=nike` also accepts `query`. Names, handles, hashtags, keywords and places use [ScrapeCreators search](https://docs.scrapecreators.com/v1/instagram/search/) directly. Public profile data cannot supply a ranked search result. Only the search term goes to the managed service. Opt-in caching uses the local process cache.
 
-For an explicit profile URL such as `GET /v1/instagram/search?q=https%3A%2F%2Fwww.instagram.com%2Fnike%2F`, the service checks the account through Decodo, then Rayobyte, then looks for an exact username match in managed search. This returns at most one account. Missing IDs remain unknown. Successful results with numeric IDs supply routing hints for basic profiles. A successful fresh search costs one customer credit. Cache hits and shared duplicates are free.
+For an explicit profile URL such as `GET /v1/instagram/search?q=https%3A%2F%2Fwww.instagram.com%2Fnike%2F`, the service checks the account through Rayobyte, then Decodo, then looks for an exact username match in managed search. This returns at most one account. Missing IDs remain unknown. Successful results with numeric IDs supply routing hints for basic profiles. A successful fresh search costs one customer credit. Cache hits and shared duplicates are free.
 
 ## Post details
 
-`GET /v1/instagram/post?shortcode=DhGk5h5NZun` accepts a case-sensitive shortcode or an Instagram post, reel or TV URL in `shortcode`. Standard requests read the public embed via Decodo, then Rayobyte. The response uses `data.xdt_shortcode_media`. Missing or invalid embeds go to ScrapeCreators. The embed can omit publication time, play count and detailed comments. Keep video views distinct from plays. Media URLs can expire before a cached response does.
+`GET /v1/instagram/post?shortcode=DhGk5h5NZun` accepts a case-sensitive shortcode or an Instagram post, reel or TV URL in `shortcode`. Standard requests use Rayobyte first, Decodo second and ScrapeCreators last. The response uses `data.xdt_shortcode_media`. The public data can omit publication time, play count and detailed comments. Keep video views distinct from plays. Media URLs can expire before a cached response does.
+
+Each proxy reads the public embed first. An incomplete Instagram embed gets one recovery attempt using structured data on the regular post page through the same proxy. Both reads share a 9.5-second network deadline. The service rejects attempts exceeding 10 seconds through validation. It checks the shortcode, media ID, owner, caption and every carousel item. A redirect or generic error advances to the next provider. An explicit media error for this shortcode leaves the proxy healthy. If both proxies independently report that error, return HTTP 404 for free. A single such response still allows recovery through the next provider. A confirmed private or copyright-blocked embed stops immediately.
+
+Local verification used fresh standard requests with no region, trim or downloads. The following samples cover one attempt per gateway per row, including extraction and validation. These are individual timings and exclude billing.
+
+| Shortcode and check | Rayobyte | Decodo |
+| --- | --- | --- |
+| `Dgtp-B-CvDK`, embed and regular page | 8.66 s, unavailable | 3.69 s, unavailable |
+| `DgqQpN8GCOh`, 11-item carousel via embed | 2.14 s | 1.12 s after simulated primary failure |
+| `DhGk5h5NZun`, regular video page after simulated incomplete embed | 2.55 s | 1.08 s after simulated primary failure |
+
+Rayobyte also returned intermittent HTTP 302 redirects in separate trials. Decodo recovered the public video and carousel. One independent managed check for `Dgtp-B-CvDK` returned 404 with zero provider credits charged. All other proxy checks disabled managed requests.
 
 Use `trim=true` for a smaller response. The public parser removes resource lists, accessibility captions, music attribution and duplicate engagement fields. A fresh post costs 1 credit, or 11 credits with `download_media=true` (1 base plus 10 per request). Cache hits, shared duplicates and failures are free. Cache keys distinguish trim, region and downloads.
 
@@ -24,7 +36,7 @@ A two-letter `region` or `download_media=true` selects ScrapeCreators directly f
 
 ## Post comments
 
-`GET /v1/instagram/post/comments?url=https%3A%2F%2Fwww.instagram.com%2Fp%2FDgqQpN8GCOh%2F` accepts a post or reel URL. Standard comments cost one customer credit per nonempty fresh page. The first page reads the public post through Decodo, then Rayobyte, with [ScrapeCreators v2](https://docs.scrapecreators.com/v2/instagram/post/comments/) as fallback. Public results can omit child counts. Missing or restricted comment data cannot establish an empty page.
+`GET /v1/instagram/post/comments?url=https%3A%2F%2Fwww.instagram.com%2Fp%2FDgqQpN8GCOh%2F` accepts a post or reel URL. Standard comments cost one customer credit per nonempty fresh page. The first page reads the public post through Rayobyte, then Decodo, with [ScrapeCreators v2](https://docs.scrapecreators.com/v2/instagram/post/comments/) as fallback. Public results can omit child counts. Missing or restricted comment data cannot establish an empty page.
 
 Set `include_replies=true` to request replies directly from the managed service. A nonempty fresh page costs 15 customer credits total even when no comment has replies. Empty pages, failures, cache hits and simultaneous duplicates are free. Only the first page can use opt-in caching. Requests with and without replies have separate cache entries.
 
@@ -44,7 +56,7 @@ ScrapeCreators v2 handles carousels, unknown or longer durations, missing OpenAI
 
 `GET /v1/instagram/user/highlights?handle=instagram` accepts a handle, a profile URL, the `username` alias or a numeric `user_id`. Include a handle with the ID when possible. An ID without a known handle goes directly to ScrapeCreators.
 
-The service checks public HTML through Decodo and then Rayobyte. It requires a complete list before returning `highlights_count` and `highlights`. Both cover fields use the available cropped thumbnail. Missing or paginated lists may require ScrapeCreators. This endpoint lists reels and does not retrieve individual stories. Fresh results cost one customer credit, including fallback results.
+The service checks public HTML through Rayobyte and then Decodo. It requires a complete list before returning `highlights_count` and `highlights`. Both cover fields use the available cropped thumbnail. Missing or paginated lists may require ScrapeCreators. This endpoint lists reels and does not retrieve individual stories. Fresh results cost one customer credit, including fallback results.
 
 ## Tagged posts
 
@@ -58,7 +70,7 @@ Instagram redirected both public tagged-page checks to login. The public profile
 
 Basic Profile, Profile and User Posts each cost one customer credit per successful fresh lookup. Cached results, shared in-flight duplicates and failures cost zero. Each newly fetched page is a separate lookup, even if it takes multiple provider calls.
 
-Fresh first-page lookups try Decodo, Rayobyte when configured, then ScrapeCreators. The public grid can omit like counts, comments, play counts, timestamps, full carousel content and video URLs. Cursor requests always use ScrapeCreators, even with `cache_max_age`. User Posts no longer reads or writes post history on disk.
+Fresh first-page lookups try Rayobyte when configured, Decodo, then ScrapeCreators. The public grid can omit like counts, comments, play counts, timestamps, full carousel content and video URLs. Cursor requests always use ScrapeCreators, even with `cache_max_age`. User Posts no longer reads or writes post history on disk.
 
 Public page cursors differ from [ScrapeCreators v2 cursors](https://docs.scrapecreators.com/v2/instagram/user/posts/). Each request with a public first-page cursor can cost two provider credits to locate the boundary and fetch the next page. Customers pay one credit per successful fresh page.
 

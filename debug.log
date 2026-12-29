@@ -81,3 +81,180 @@
 [1222/222554.472:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
 [1222/222617.482:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
 [1222/222627.405:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/224025.282:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/224052.878:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/225004.769:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1222/225015.061:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/170204.433:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/170213.770:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/170218.460:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1227/170218.731:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x31e40045f400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1227/170219.445:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x31e40045fa00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1227/181605.156:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/181608.466:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/181615.594:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0xd74001dfc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1227/181616.450:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1227/221353.287:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/221400.953:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/221407.668:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x675c020e7000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1227/221408.695:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1227/222250.972:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222300.143:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222316.757:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222326.089:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222342.005:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222351.255:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222407.972:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222417.757:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222704.280:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222713.900:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/222722.458:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x42c02afea00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1227/222722.773:ERROR:third_party\blink\renderer\modules\media\audio\mojo_audio_output_ipc.cc:186] MojoAudioOutputIPC failed to acquire factory
+[1227/222722.777:ERROR:third_party\blink\renderer\modules\media\audio\mojo_audio_output_ipc.cc:186] MojoAudioOutputIPC failed to acquire factory
+[1227/223609.744:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/223617.121:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/224759.273:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/224808.618:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/224817.913:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/224827.582:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/230339.228:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/230343.767:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232331.462:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232410.219:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232416.203:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1227/232416.379:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1227/232416.491:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[253e200:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1227/232426.213:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232432.256:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232455.182:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1227/232502.995:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1227/232503.084:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1227/232503.085:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2baa900:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1227/232503.247:ERROR:gpu\command_buffer\service\gl_utils.cc:430] [.WebGL-0x68bc001b9000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1228/141041.461:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141048.821:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141115.956:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141125.611:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141135.454:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141153.298:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141202.927:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141213.298:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141234.247:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141238.079:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141241.798:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141259.001:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141304.646:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141309.456:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141329.715:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141332.997:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141338.014:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141357.499:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141402.638:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141416.373:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141422.272:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141423.517:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141427.761:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141450.678:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141456.829:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141457.130:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141502.896:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141503.598:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141622.426:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141629.336:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141639.028:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141645.940:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141650.933:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141658.056:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141715.260:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141720.852:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141726.778:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/141736.426:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/143130.614:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/143139.356:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/143146.003:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/143152.809:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/144136.963:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/144143.173:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1228/144143.311:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1228/144143.713:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/144143.713:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/144143.718:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144143.718:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144143.718:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144143.718:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241500:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.718:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241c00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.718:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2242300:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144143.742:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144143.742:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241500:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.747:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241c00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.747:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2242300:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.747:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241500:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.747:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2241c00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144143.747:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[2242300:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144146.087:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/144149.163:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1228/144149.235:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144149.491:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144149.493:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144149.493:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144149.493:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144149.493:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/144149.493:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2300:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2a00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2300:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2a00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2300:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d2a00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d3100:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d3100:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144149.496:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[25d3100:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.539:INFO:third_party\blink\renderer\modules\peerconnection\peer_connection_dependency_factory.cc:940] Running WebRTC with a combined Network and Worker thread.
+[1228/144152.621:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun1.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.l.google.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144152.914:ERROR:services\network\p2p\socket_manager.cc:143] Failed to resolve address for stun.cloudflare.com., errorcode: -105
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1400:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1b00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a2200:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1400:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1b00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a2200:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1400:0:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a1b00:1:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:WARNING:third_party\webrtc\p2p\base\stun_port.cc:470] Port[26a2200:2:1:0:host:Net[any:0:0:0:x:x:x:x:x/0:Wildcard:id=0]]: StunPort: stun host lookup received error -1
+[1228/144152.915:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/144152.915:INFO:third_party\blink\renderer\platform\p2p\ipc_socket_factory.cc:575] Setting new p2p socket buffer limit to 262144
+[1228/210059.747:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/210103.227:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/210106.350:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/210109.255:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211447.369:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211455.204:ERROR:gpu\command_buffer\service\webgpu_decoder_impl.cc:1729] Failed to query ID3D11Device from ANGLE.
+[1228/211456.753:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211506.438:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211516.168:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211635.046:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211644.611:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211741.617:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/211751.224:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/212016.863:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/212026.787:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/212041.850:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1
+[1228/212051.590:ERROR:net\base\network_change_notifier_win.cc:213] WSALookupServiceBegin failed with: -1

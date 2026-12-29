@@ -1,4 +1,5 @@
 const axios = require('axios');
+const any = require('./getanyapi');
 const { queues, backupSettings, createProxyRoutes } = require('./instagram-basic-profile');
 const { resultCost } = require('./instagram-profile-credits');
 const { ProfileBusyError } = require('./instagram-capacity');
@@ -30,9 +31,27 @@ async function managedDetails(name, age, key) {
     if (age) params.cache_max_age = age;
     const { data } = await axios.get('https://api.scrapecreators.com' + endpoint, {
         params, headers: { 'x-api-key': key, Accept: 'application/json' },
-        maxRedirects: 0, maxContentLength: 512 * 1024, signal: AbortSignal.timeout(20000)
+        maxRedirects: 0, maxContentLength: 512 * 1024, signal: AbortSignal.timeout(9800)
     });
     return data;
+}
+
+async function anyDetails(name, key) {
+    const call = any.session(key);
+    const d = await call.run('reddit.subreddit_details', { subreddit: name });
+    const display = d.name?.replace(/^\/?r\//i, '');
+    any.check(display?.toLowerCase() === name.toLowerCase() && typeof d.id === 'string' &&
+        /^(?:t5_)?[a-z0-9]+$/i.test(d.id) && Number.isFinite(d.createdUtc) &&
+        d.createdUtc > 0 && d.createdUtc * 1000 <= Date.now() &&
+        (d.weeklyActiveUsers == null || (Number.isSafeInteger(d.weeklyActiveUsers) && d.weeklyActiveUsers >= 0)));
+    const result = call.finish({ data: {
+        subreddit_id: d.id.startsWith('t5_') ? d.id : 't5_' + d.id,
+        display_name: display, subscribers: null, weekly_active_users: d.weeklyActiveUsers ?? null,
+        weekly_contributions: null, description: d.description, rules: null, icon_img: d.iconUrl,
+        header_img: null, advertiser_category: d.advertiserCategory, created_at: new Date(d.createdUtc * 1000).toISOString(),
+        submit_text: null
+    } });
+    return { data: result.data, cost: result.cached ? 0 : 1, cachedAt: null };
 }
 
 function managedResult(name, raw, age, now) {
@@ -56,8 +75,8 @@ function createLookup({ env = process.env, read = readPublicPage, fallback = man
         p.directory = { failures: 0, resumeAt: 0 };
         p.daily = { failures: 0, resumeAt: 0 };
     }
-    const apiKey = env.SCRAPE_CREATORS_API_KEY?.trim();
-    if (apiKey) providers.push({ name: 'ScrapeCreators', failures: 0, resumeAt: 0 });
+    const apiKey = any.apiKey(env) || env.SCRAPE_CREATORS_API_KEY?.trim();
+    if (apiKey) providers.push({ name: any.apiKey(env) ? 'GetAnyAPI' : 'ScrapeCreators', failures: 0, resumeAt: 0 });
     const cache = createResultCache(128, 128 * 1024);
     const pending = new Map();
     const alerts = new Map();
@@ -122,6 +141,7 @@ function createLookup({ env = process.env, read = readPublicPage, fallback = man
             try {
                 const result = p.proxy
                     ? await live(name, p.proxy)
+                    : p.name === 'GetAnyAPI' ? await anyDetails(name, apiKey)
                     : managedResult(name, await fallback(name, age, apiKey), age, now());
                 p.failures = p.resumeAt = 0;
                 return result;

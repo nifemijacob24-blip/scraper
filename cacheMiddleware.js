@@ -13,7 +13,17 @@ function parseMaxAgeToMs(maxAgeStr) {
 const universalCacheMiddleware = (req, res, next) => {
     // These routes cache data only on opt-in. Never cache the HTTP response
     // with its caller-specific credit balance in browsers or intermediaries.
-    if (/^\/tiktok\/(?:profile(?:\/(?:videos|region))?|search\/(?:keyword|users)|user\/(?:followers|live)|video(?:\/(?:comments|transcript))?)\/?$/i.test(req.path) || /^\/google\/search\/?$/i.test(req.path) ||
+    if (/^\/twitter\/(?:profile(?:\/tweets)?|community(?:\/tweets)?|tweet(?:\/transcript)?)\/?$/i.test(req.path) ||
+        /^\/facebook\/marketplace\/location\/search\/?$/i.test(req.path) ||
+        /^\/(?:reddit\/search|tiktok\/user\/following)\/?$/i.test(req.path) ||
+        /^\/threads\/(?:profile|user\/posts|post|search(?:\/users)?)\/?$/i.test(req.path) ||
+        /^\/amazon\/(?:product|search|storefront)\/?$/i.test(req.path) ||
+        /^\/gmaps\/(?:search|reviews)\/?$/i.test(req.path) ||
+        /^\/zillow\/(?:search|item)\/?$/i.test(req.path) ||
+        /^\/yellowpages\/search\/?$/i.test(req.path) ||
+        /^\/trustpilot\/(?:reviews|search)\/?$/i.test(req.path) ||
+        /^\/facebook\/adLibrary\/(?:ad(?:\/transcript)?|(?:search|company)\/ads)\/?$/i.test(req.path) ||
+        /^\/facebook\/(?:profile(?:\/(?:reels|photos|posts|events))?|group(?:\/posts)?|post(?:\/(?:comments|transcript))?)\/?$/i.test(req.path) || /^\/linkedin\/(?:ads\/search|search\/posts|post(?:\/(?:comments|reactions))?|comment\/(?:replies|reactions)|profile|company(?:\/(?:posts|employees))?)\/?$/i.test(req.path) || /^\/tiktok\/(?:product|shop\/(?:product\/reviews|products|search)|collection\/videos|profile(?:\/(?:videos|region))?|search\/(?:keyword|users)|user\/(?:followers|live)|video(?:\/(?:comments|transcript))?)\/?$/i.test(req.path) || /^\/google\/search\/?$/i.test(req.path) ||
         /^\/reddit\/subreddit\/details\/?$/i.test(req.path) || /^\/youtube\/(?:search|transcript|video(?:\/comments)?|channel(?:\/(?:videos|playlists|lives|community-posts|shorts))?)\/?$/i.test(req.path) ||
         /^\/instagram\/(?:(?:basic-)?profile|post(?:\/comments)?|transcript|search|user\/(?:posts|tagged-posts|highlights))\/?$/i.test(req.path)) {
         res.set('Cache-Control', 'private, no-store');

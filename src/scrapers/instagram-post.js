@@ -47,28 +47,54 @@ function normalize(media, trim) {
     return result;
 }
 
-function parseEmbed(html, shortcode, trim) {
+// Match the closing brace outside strings. Captions can contain script-like
+// punctuation, and Instagram varies the code following the JSON argument.
+function* envelopes(text) {
+    const calls = /\.handle\(\s*\{/g;
+    let match;
+    while ((match = calls.exec(text))) {
+        const start = calls.lastIndex - 1;
+        let depth = 1, quoted = false, end = start + 1;
+        for (; end < text.length && depth; end++) {
+            const char = text[end];
+            if (quoted && char === '\\') end++;
+            else if (char === '"') quoted = !quoted;
+            else if (!quoted && char === '{') depth++;
+            else if (!quoted && char === '}') depth--;
+        }
+        calls.lastIndex = end;
+        if (depth) return;
+        try { yield JSON.parse(text.slice(start, end)); } catch { continue; }
+    }
+}
+
+function parseEmbed(html, shortcode, trim, rejectRestricted = false) {
     const $ = cheerio.load(html);
     for (const script of $('script')) {
         const text = $(script).text();
         if (!text.includes('shortcode_media')) continue;
         // Read only the JSON argument. Never evaluate script from a public page.
-        const start = text.indexOf('s.handle(');
-        const end = text.indexOf(');requireLazy', start);
-        if (start < 0 || end < 0) continue;
-        try {
-            const envelope = JSON.parse(text.slice(start + 's.handle('.length, end));
-            for (const [module, method, , args] of envelope.require) {
-                if (module !== 'PolarisEmbedSimple' || method !== 'init') continue;
-                const { context, gql_data } = JSON.parse(args[0].contextJSON);
-                if (context?.shortcode !== shortcode || context.copyright_blocked !== false) continue;
-                const media = gql_data?.shortcode_media;
-                if (validPost(media, shortcode)) return { xdt_shortcode_media: normalize(media, trim) };
+        for (const envelope of envelopes(text)) {
+            if (!Array.isArray(envelope?.require)) continue;
+            for (const entry of envelope.require) {
+                if (entry?.[0] !== 'PolarisEmbedSimple' || entry[1] !== 'init') continue;
+                let details = entry[3]?.[0]?.contextJSON;
+                if (typeof details === 'string') {
+                    try { details = JSON.parse(details); } catch { continue; }
+                }
+                const context = details?.context;
+                if (context?.shortcode !== shortcode) continue;
+                const media = details.gql_data?.shortcode_media ?? details.gql_data?.xdt_shortcode_media;
+                if (rejectRestricted && (context.copyright_blocked === true ||
+                    (media?.shortcode === shortcode && media.owner?.is_private === true))) {
+                    throw Object.assign(Error('Instagram post unavailable.'), { statusCode: 404 });
+                }
+                if (context.copyright_blocked === false && validPost(media, shortcode)) {
+                    return { xdt_shortcode_media: normalize(media, trim) };
+                }
             }
-        } catch {
-            // A partial embed is not a billable result.
         }
     }
 }
 
-module.exports = { parseShortcode, parseEmbed, validPost };
+module.exports = { parseShortcode, parseEmbed, validPost, normalize };

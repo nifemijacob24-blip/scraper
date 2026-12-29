@@ -69,7 +69,8 @@ function* documentResults($, id) {
         const text = $(script).text();
         if (id && (!text.includes(id) || !text.includes('profile_pic_url'))) continue;
         if (!text.includes('profile_pic_url') && !text.includes('comments_connection') && !text.includes('timeline_connection') &&
-            !text.includes('highlights_connection') && !text.includes('edge_owner_to_timeline_media')) continue;
+            !text.includes('highlights_connection') && !text.includes('edge_owner_to_timeline_media') &&
+            !text.includes('xig_polaris_media')) continue;
         let json;
         try {
             json = JSON.parse(text);

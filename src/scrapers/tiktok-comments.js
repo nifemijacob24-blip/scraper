@@ -3,21 +3,22 @@ const validId = value => typeof value === 'string' && /^[1-9]\d{0,19}$/.test(val
 const pick = (row, keys) => Object.fromEntries(keys.filter(key =>
     ['string', 'boolean', 'number'].includes(typeof row[key])).map(key => [key, row[key]]));
 
-function normalize(raw, target) {
+function normalize(raw, target, opaque = false) {
     if (!Array.isArray(raw?.comments) || raw.error || raw.success !== true ||
         (raw.status_code != null && raw.status_code !== 0) || ![true, false, 0, 1].includes(raw.has_more)) {
         throw Error('Missing comment page');
     }
     const cursor = raw.cursor ?? null, more = !!raw.has_more;
-    if ((cursor !== null && !numeric(cursor)) || (more && !(cursor > Number(target.cursor))) ||
+    if ((!opaque && ((cursor !== null && !numeric(cursor)) || (more && !(cursor > Number(target.cursor))))) ||
         (raw.total != null && !numeric(raw.total)) ||
-        (!raw.comments.length && (more || raw.message || (target.cursor === '0' && raw.total !== 0)))) {
+        (!raw.comments.length && (more || raw.message || (!opaque && target.cursor === '0' && raw.total !== 0)))) {
         throw Error('Invalid pagination');
     }
     const seen = new Set(), comments = [];
     let videoId = target.id;
     for (const c of raw.comments) {
-        if (!validId(c?.cid) || typeof c.text !== 'string' || !validId(c.user?.uid) ||
+        if (!validId(c?.cid) || typeof c.text !== 'string' || (!validId(c.user?.uid) &&
+            !(opaque && c.user?.uid == null && typeof c.user?.unique_id === 'string' && c.user.unique_id.trim())) ||
             (c.aweme_id != null && (!validId(c.aweme_id) || (videoId && c.aweme_id !== videoId)))) {
             throw Error('Invalid comment');
         }

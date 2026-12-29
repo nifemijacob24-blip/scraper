@@ -1,5 +1,7 @@
 // src/utils/notifier.js
-require('dotenv').config({ quiet: true });
+// The application loads its environment at startup. Offline tests must never
+// inherit live API or webhook credentials from the project file.
+if (!process.env.NODE_TEST_CONTEXT) require('dotenv').config({ quiet: true });
 
 async function notifyFailure({ endpoint, params, statusCode, errorMsg, stage }) {
     const legacy = process.env.WEBHOOK_URL;

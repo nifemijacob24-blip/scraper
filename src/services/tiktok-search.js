@@ -11,7 +11,8 @@ function statusOf(error) {
 }
 
 function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs = 25000, label = 'TikTok search', allowCache = false,
-    providerPath = endpoint, freshCost, formatHit, forwardCacheAge = false },
+    providerPath = endpoint, freshCost, formatHit, forwardCacheAge = false, platform = 'TikTok',
+    provider = 'ScrapeCreators', keySetting = 'SCRAPE_CREATORS_API_KEY', request },
     { env = process.env, fetchPage, runLookup = queues.runLookup,
     notify = notifyFailure, now = Date.now } = {}) {
     async function managedSearch(target, key) {
@@ -23,7 +24,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
         });
         return data;
     }
-    const key = env.SCRAPE_CREATORS_API_KEY?.trim();
+    const key = env[keySetting]?.trim();
     let failures = 0, resumeAt = 0;
     const alerts = new Map();
 
@@ -34,7 +35,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
             stage === 'Endpoint' ? label + ' did not deliver a result.' :
             label + ' attempt failed validation or retrieval.';
         Promise.resolve().then(() => notify({ endpoint, stage, statusCode, errorMsg,
-            params: { method, platform: 'TikTok' } })).catch(() => {});
+            params: { method, platform } })).catch(() => {});
     }
 
     async function extract(target) {
@@ -44,7 +45,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
         }
         if (!key || resumeAt > now()) throw Object.assign(Error('Search unavailable'), { statusCode: 502 });
         try {
-            const result = normalize(await (fetchPage ?? managedSearch)(target, key), target);
+            const result = normalize(await (fetchPage ?? request ?? managedSearch)(target, key), target);
             failures = resumeAt = 0;
             return result;
         } catch (error) {
@@ -53,7 +54,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
             if ([400, 404, 422].includes(status)) {
                 throw Object.assign(Error('Search unavailable'), { statusCode: status });
             }
-            alert('ScrapeCreators', status, target.method);
+            alert(provider, status, target.method);
             if (++failures >= 3) {
                 failures = 0;
                 resumeAt = now() + 300000;

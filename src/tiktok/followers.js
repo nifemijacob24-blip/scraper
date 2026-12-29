@@ -4,7 +4,9 @@ const { searchHandler } = require('./search');
 
 function followerTarget({ handle, user_id, min_time, trim = 'false', cache_max_age }) {
     const account = accountTarget(handle, user_id);
-    if (min_time !== undefined && (typeof min_time !== 'string' || !/^(0|[1-9]\d{0,9})$/.test(min_time))) {
+    if (min_time !== undefined && (typeof min_time !== 'string' || (!/^(0|[1-9]\d{0,9})$/.test(min_time) &&
+        !(account.handle && !account.user_id && require('../services/getanyapi').apiKey() &&
+            require('../scrapers/tiktok-search').validCursor(min_time))))) {
         throw Error('Use min_time from the previous page or omit it to restart.');
     }
     if (!['true', 'false'].includes(trim)) throw Error('Set trim to true or false.');

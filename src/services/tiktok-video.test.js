@@ -10,7 +10,7 @@ const { universalCacheMiddleware } = require('../../cacheMiddleware');
 const { ProfileBusyError } = require('./instagram-capacity');
 
 const { readVideo } = require('../scrapers/tiktok-video');
-const env = { PROXY_URL: 'primary', RAYOBYTE_PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { RAYOBYTE_PROXY_URL: 'primary', PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const url = 'https://www.tiktok.com/@fixture/video/7499229683859426602';
 const target = detailsTarget({ url });
 const id = target.id;
@@ -54,7 +54,7 @@ test('mismatches and partial results trigger fallback and independent cooldowns'
     }, fetchPage: async () => { calls.push('paid'); return sample; } });
     for (let i = 0; i < 4; i++) await lookup(target, charge, 1);
     assert.deepEqual(calls, [...Array(3).fill(['primary', 'backup', 'paid']).flat(), 'paid']);
-    assert.deepEqual(alerts.map(a => a.stage), ['Decodo', 'Rayobyte']);
+    assert.deepEqual(alerts.map(a => a.stage), ['Rayobyte', 'Decodo']);
     now = 300001;
     await lookup(target, charge, 1);
     assert.deepEqual(calls.slice(-2), ['primary', 'backup']);

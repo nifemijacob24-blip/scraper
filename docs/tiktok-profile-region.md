@@ -4,7 +4,7 @@ Send an authenticated GET /v1/tiktok/profile/region?handle=stoolpresidente. A le
 
 This endpoint has no pagination or cache_max_age option. A successful fresh lookup costs one customer credit. Failed requests, provider cache hits and simultaneous duplicates sharing the same lookup are free.
 
-[ScrapeCreators Profile Region](https://docs.scrapecreators.com/v1/tiktok/profile/region/) is the only source. Set SCRAPE_CREATORS_API_KEY. The service checks that the returned handle and TikTok URL identify the requested profile. It does not infer region from the proxy, viewer location or language. Provider requests time out after ten seconds. Three consecutive temporary failures pause calls for five minutes.
+[GetAnyAPI](getanyapi.md) provides the region. The service checks that the returned handle and URL identify the requested profile. It never infers a region from the proxy or language.
 
 ## Verification
 

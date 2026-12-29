@@ -4,7 +4,7 @@ Send an authenticated GET /v1/tiktok/user/followers?handle=tiktok. Supply a hand
 
 The response contains success, credits_remaining, credits_charged, has_more, min_time, max_time, total, next_page_token and followers. Each follower has a string uid and unique_id. Public profile text, avatar references and counts are included when available. The endpoint selects public fields and drops extra upstream metadata. Duplicate IDs within a page are removed. Unavailable page counts, times and tokens are null. Trimmed pages may omit has_more. In that case a nonempty page with an advancing positive min_time signals possible continuation.
 
-There is no result cache. Supplying cache_max_age returns HTTP 400. A successful fresh page costs one customer credit. Concurrent duplicates, provider cache hits and failures are free. [ScrapeCreators followers](https://docs.scrapecreators.com/v1/tiktok/user/followers/) is the only provider and charges one provider credit per request. Configure SCRAPE_CREATORS_API_KEY.
+A fresh page costs one credit. Duplicates, provider cache hits and failures are free. Omit cache_max_age. [GetAnyAPI](getanyapi.md) handles usernames. Requests with user_id keep the previous provider. Pass min_time unchanged, including opaque tokens.
 
 ## Verification
 

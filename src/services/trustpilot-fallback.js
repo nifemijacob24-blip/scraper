@@ -1,51 +1,31 @@
 const axios = require('axios');
+const { Agent } = require('node:https');
 
-class TrustpilotFallback {
-    constructor() {
-        this.baseUrl = 'https://www.socialcrawl.dev';
-        this.apiKey = process.env.SOCIALCRAWL_API_KEY;
+// Keep certificate verification enabled even if a legacy scraper changes the
+// process default. The two API keys must only go to their respective hosts.
+const httpsAgent = new Agent({ rejectUnauthorized: true, keepAlive: true, maxFreeSockets: 2 });
 
-        if (!this.apiKey) {
-            throw new Error('SOCIALCRAWL_API_KEY not found in environment');
-        }
+async function request(kind, target, key) {
+    const config = { httpsAgent, proxy: false, maxRedirects: 0, maxContentLength: 4 * 1024 * 1024,
+        signal: AbortSignal.timeout(9800), headers: { Accept: 'application/json' } };
+    if (kind === 'search') {
+        config.headers['x-api-key'] = key;
+        config.params = { query: target.query };
+        const { data } = await axios.get('https://www.socialcrawl.dev/v1/trustpilot/business-search', config);
+        return data;
     }
 
-    async search(query) {
-        const response = await this.request('/v1/trustpilot/business-search', { query });
-        const payload = response.data || {};
-        const businesses = payload.items || payload.businesses || payload.results || payload.data || [];
-
-        return Array.isArray(businesses) ? businesses : [];
-    }
-
-    async reviews(domain, sort = 'recency') {
-        const response = await this.request('/v1/trustpilot/reviews', {
-            domain,
-            depth: 200,
-            sort: sort === 'relevance' ? 'relevance' : 'recency'
+    const sortBy = target.sort === 'recency' ? 'recent' : target.sort;
+    const input = { company: target.domain, limit: target.limit, sortBy };
+    if (target.stars) input.stars = target.stars;
+    config.headers.Authorization = 'Bearer ' + key;
+    const { data } = await axios.post('https://api.getanyapi.com/v1/run/trustpilot.reviews', input, config)
+        .catch(error => {
+            // A missing company is reported in output.found, not a missing operation.
+            if (error.response?.status === 404) throw Error('Unknown operation');
+            throw error;
         });
-
-        const payload = response.data || {};
-        return payload.data || payload;
-    }
-
-    async request(path, params) {
-        try {
-            const response = await axios.get(`${this.baseUrl}${path}`, {
-                params,
-                headers: { 'x-api-key': this.apiKey },
-                timeout: 60000
-            });
-
-            if (!response.data?.success) {
-                throw new Error(response.data?.error?.message || response.data?.error || 'SocialCrawl request failed');
-            }
-
-            return response.data;
-        } catch (error) {
-            throw new Error(`SocialCrawl Trustpilot: ${error.message}`);
-        }
-    }
+    return data;
 }
 
-module.exports = TrustpilotFallback;
+module.exports = { request };

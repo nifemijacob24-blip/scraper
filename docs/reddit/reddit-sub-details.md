@@ -27,13 +27,13 @@ Fresh requests cost one credit after validation. Concurrent duplicates and cache
 
 1. Decodo (`PROXY_URL`) reads community details from the public community page.
 2. Rayobyte (`RAYOBYTE_PROXY_URL`) tries independently if the first attempt fails. Only when this setting is absent can `OXYLABS_PROXY_URL` supply the single legacy backup. Duplicate proxies are skipped.
-3. [ScrapeCreators subreddit details](https://docs.scrapecreators.com/v1/reddit/subreddit/details/) uses `SCRAPE_CREATORS_API_KEY` and a 20-second timeout. Budget one provider credit for a fresh fallback. Provider cache hits are free and never refresh the local cache.
+3. [GetAnyAPI](../getanyapi.md) handles managed details. Subscriber counts, contribution counts and rules may be absent. The existing provider remains available when no GetAnyAPI key is configured.
 
 The first validated result wins. Generic upstream 403s, challenges, timeouts and incomplete responses advance to the next available stage. Each proxy's directory, SubMouse and live checks have independent five-minute cooldowns after three consecutive failures. The managed fallback has its own cooldown. A confirmed unavailable community, invalid request, full queue or failed debit stops the request. Multiple attempts never increase the one-credit customer price.
 
 ### Public scraping
 
-No Reddit account or API credentials are required. The service requests the public Reddit community page with Axios, with an eight-second deadline and a 4 MiB limit. It reads the modern community header or classic sidebar and uses Playwright only for a public page requiring rendering. Login prompts, challenges and unrelated pages fail immediately. An HTTP 200 alone is insufficient. When Reddit blocks anonymous traffic, fresh requests can still reach ScrapeCreators. The dated directory can satisfy an opt-in request only while its original record is within the requested window. It cannot satisfy a fresh request.
+No Reddit account or API credentials are required. The service requests the public Reddit community page with Axios, with an eight-second deadline and a 4 MiB limit. It reads the modern community header or classic sidebar and uses Playwright only for a public page requiring rendering. Login prompts, challenges and unrelated pages fail immediately. An HTTP 200 alone is insufficient. When Reddit blocks anonymous traffic, fresh requests use the configured managed integration. The dated directory can satisfy an opt-in request only while its original record is within the requested window. It cannot satisfy a fresh request.
 
 ### Browser requirements
 

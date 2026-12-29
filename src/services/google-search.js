@@ -12,7 +12,7 @@ async function managedSearch({ query, region, date_posted, page }, key) {
     const { data } = await axios.get('https://api.scrapecreators.com' + endpoint, {
         params: { query, region, date_posted, page },
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        maxRedirects: 0, maxContentLength: 1024 * 1024, signal: AbortSignal.timeout(25000)
+        maxRedirects: 0, maxContentLength: 1024 * 1024, signal: AbortSignal.timeout(9800)
     });
     return data;
 }
@@ -62,7 +62,7 @@ function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runL
 
     const lookup = createResultLookup(extract, { runLookup, cache: createResultCache(128, 256 * 1024),
         cacheKey: ({ query, region, date_posted, page }) => JSON.stringify([query, region, date_posted, page]) });
-    return async (target, charge, balance, method = 'GET') => {
+    const legacy = async (target, charge, balance, method = 'GET') => {
         try {
             return await lookup({ ...target, method }, charge, balance);
         } catch (error) {
@@ -71,6 +71,10 @@ function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runL
             throw error;
         }
     };
+    return require('./getanyapi-search').createSearch({
+        endpoint, platform: 'Google', label: 'Google search', allowCache: true, normalize: normalizeSearch,
+        parameters: ({ query, region, date_posted, page }) => ({ query, region, date_posted, page })
+    }, { env, now, notify, runLookup }, legacy);
 }
 
 module.exports = { endpoint, createGoogleSearch, getGoogleSearch: createGoogleSearch() };

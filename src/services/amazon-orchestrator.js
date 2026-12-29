@@ -1,110 +1,35 @@
-const AmazonFallback = require('./amazon-fallback');
-const { notifyFailure } = require('../utils/notifier');
+const { createSearch } = require('./tiktok-search');
+const { proxyLookup } = require('./tiktok-proxies');
+const { read, normalize } = require('../scrapers/amazon');
+const { fetchAmazon } = require('./amazon-fallback');
 
-class AmazonOrchestrator {
-    constructor() {
-        this.primaryTimeout = 70000;
-        this.fallback = this.initFallback();
-    }
-
-    initFallback() {
-        try {
-            const fallback = new AmazonFallback();
-            console.log('Amazon fallback ready: SocialCrawl');
-            return fallback;
-        } catch (error) {
-            console.warn(`Amazon fallback unavailable: ${error.message}`);
-            return null;
-        }
-    }
-
-    async executeSearch(primaryMethod, params) {
-        return this.execute(
-            primaryMethod,
-            () => this.fallback.search(params.keyword, params.country, params.page),
-            '/v1/amazon/search',
-            params,
-            data => ({
-                keyword: params.keyword,
-                marketplace: params.marketplace,
-                page: params.page,
-                total_products_extracted: data.length,
-                products: data
-            }),
-            2
-        );
-    }
-
-    async executeProduct(primaryMethod, params) {
-        return this.execute(
-            primaryMethod,
-            () => this.fallback.product(params.asin, params.country),
-            '/v1/amazon/product',
-            params,
-            data => data,
-            1
-        );
-    }
-
-    async executeStorefront(primaryMethod, params) {
-        return this.execute(
-            primaryMethod,
-            () => this.fallback.storefront(params.url),
-            '/v1/amazon/storefront',
-            params,
-            data => {
-                const source = data.data && !Array.isArray(data.data) ? data.data : data;
-                const products = Array.isArray(source)
-                    ? source
-                    : source.products || source.items || source.results || [];
-
-                return {
-                    storefront_url: params.url,
-                    total_products_extracted: products.length,
-                    products
-                };
-            },
-            1
-        );
-    }
-
-    async execute(primaryMethod, fallbackMethod, endpoint, params, normalize, userCreditCost) {
-        const errors = [];
-
-        try {
-            const data = await this.withTimeout(primaryMethod(), this.primaryTimeout);
-            return { success: true, data, provider: 'Your Playwright', creditCost: userCreditCost };
-        } catch (error) {
-            errors.push(`[PRIMARY] Amazon failed: ${error.message}`);
-        }
-
-        if (this.fallback) {
-            try {
-                const data = await fallbackMethod();
-                return { success: true, data: normalize(data), provider: 'SocialCrawl', creditCost: userCreditCost };
-            } catch (error) {
-                errors.push(`[FALLBACK] SocialCrawl Amazon failed: ${error.message}`);
+function createAmazonLookup(kind, { env = process.env, now = Date.now, read: reader = read,
+    fetchPage = fetchAmazon, ...options } = {}) {
+    const shop = kind === 'storefront';
+    const proxies = proxyLookup({ env, now, read: reader, normalize });
+    return createSearch({
+        endpoint: '/v1/amazon/' + kind, label: 'Amazon ' + kind, platform: 'Amazon',
+        provider: shop ? 'ScrapeCreators' : 'GetAnyAPI',
+        keySetting: shop ? 'SCRAPE_CREATORS_API_KEY' : (env.GETANYAPI_KEY?.trim() ? 'GETANYAPI_KEY' : 'ANYAPI_KEY'),
+        parameters: ({ asin, keyword, marketplace, page, url }) => ({ asin, keyword, marketplace, page, url }),
+        async publicLookup(target, warn) {
+            const result = await proxies(target, warn);
+            // GetAnyAPI only documents explicit page selection for US searches.
+            if (!result && target.page > 1 && target.marketplace !== 'us') {
+                throw Object.assign(Error('Page unavailable'), { statusCode: 502 });
             }
-        }
-
-        const error = errors.join(' | ');
-        await notifyFailure({ endpoint, params, statusCode: 503, errorMsg: error });
-        return {
-            success: false,
-            error: 'All Amazon providers failed',
-            details: errors,
-            creditCost: 0
-        };
-    }
-
-    withTimeout(promise, timeoutMs) {
-        return Promise.race([
-            promise,
-            new Promise((_, reject) => {
-                setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
-            })
-        ]);
-    }
+            return result;
+        },
+        async request(target, key) {
+            const start = performance.now();
+            const raw = await fetchPage(target, key);
+            const result = normalize(raw, target);
+            if (performance.now() - start > 10000) throw Object.assign(Error('Timeout'), { statusCode: 504 });
+            if (raw.cached === true || raw.credits_charged === 0) result.credits_charged = 0;
+            return result;
+        },
+        normalize: result => result
+    }, { env, now, ...options });
 }
 
-module.exports = new AmazonOrchestrator();
+module.exports = { createAmazonLookup };

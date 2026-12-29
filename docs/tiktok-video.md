@@ -15,7 +15,7 @@ Fresh details cost 1 customer credit. A successful download request costs 11 cre
 
 ## Retrieval
 
-Full video links with default region use Axios through Decodo and then Rayobyte. The scraper reads embedded video data and requests only the selected WebVTT file when captions are requested and available. No browser, video or audio transfer is needed. IDs remain strings. Public duration is supplied in whole seconds and converted to milliseconds. The public response supplies core post, creator, statistics, music, playback and cover fields. Additional provider-specific metadata and watermark-free links are not guaranteed.
+Full video links with default region use Axios through Rayobyte and then Decodo. The scraper reads embedded video data and requests only the selected WebVTT file when captions are requested and available. No browser, video or audio transfer is needed. IDs remain strings. Public duration is supplied in whole seconds and converted to milliseconds. The public response supplies core post, creator, statistics, music, playback and cover fields. Additional provider-specific metadata and watermark-free links are not guaranteed.
 
 [ScrapeCreators v2](https://docs.scrapecreators.com/v2/tiktok/video/) handles failures, short links, photo posts, region selection and permanent downloads. Standard requests normally cost one provider credit. Downloads with assets can cost ten provider credits. Each attempt is capped at ten seconds. A chain of attempts can take longer.
 

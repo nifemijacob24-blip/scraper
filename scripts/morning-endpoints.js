@@ -15,7 +15,8 @@ function check(file) {
     // Keep the root .env and scheduler credentials out of test processes.
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
         /^(path|systemroot|temp|tmp|tmpdir|home|userprofile|localappdata|appdata)$/i.test(key)));
-    const result = spawnSync(process.execPath, ['--test-reporter=tap', path.join(source, file)], {
+    const result = spawnSync(process.execPath, ['--require', path.join(__dirname, 'offline-tests.js'),
+        '--test-reporter=tap', path.join(source, file)], {
         cwd: source, env, encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024
     });
     // Only inspect the TAP summary. Never log or forward test output or exceptions.

@@ -1,4 +1,4 @@
-const { createSearch } = require('./tiktok-search');
+const { createSearch } = require('./getanyapi-search');
 const { normalize } = require('../scrapers/tiktok-followers');
 const endpoint = '/v1/tiktok/user/followers';
 

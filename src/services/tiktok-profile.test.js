@@ -10,7 +10,7 @@ const { universalCacheMiddleware } = require('../../cacheMiddleware');
 const { ProfileBusyError } = require('./instagram-capacity');
 
 const { parseProfile } = require('../scrapers/tiktok-profile');
-const env = { PROXY_URL: 'http://primary.test', RAYOBYTE_PROXY_URL: 'http://backup.test', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { RAYOBYTE_PROXY_URL: 'http://primary.test', PROXY_URL: 'http://backup.test', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const target = profileTarget({ handle: ' @Example ' });
 const user = { id: '6659752019493208069', uniqueId: 'Example', nickname: 'Example', signature: 'Bio', privateAccount: false };
 const stats = { followingCount: 0, followerCount: 11, heartCount: 33 };
@@ -66,16 +66,16 @@ test('proxy failures cool down independently and warnings are grouped even when 
     const calls = [], alerts = [];
     const lookup = createProfile({ env, now: () => now, notify: e => alerts.push(e), read: async (_, proxy) => {
         calls.push(proxy);
-        if (proxy === env.PROXY_URL) throw Error('secret');
+        if (proxy === env.RAYOBYTE_PROXY_URL) throw Error('secret');
         return sample;
     }, fetchPage: assert.fail });
     for (let i = 0; i < 4; i++) await lookup(target, charge, 1);
-    assert.deepEqual(calls, [...Array(3).fill([env.PROXY_URL, env.RAYOBYTE_PROXY_URL]).flat(), env.RAYOBYTE_PROXY_URL]);
-    assert.deepEqual(alerts.map(a => a.stage), ['Decodo']);
+    assert.deepEqual(calls, [...Array(3).fill([env.RAYOBYTE_PROXY_URL, env.PROXY_URL]).flat(), env.PROXY_URL]);
+    assert.deepEqual(alerts.map(a => a.stage), ['Rayobyte']);
     assert.doesNotMatch(JSON.stringify(alerts), /secret|fixture|example|primary.test/);
     now += 300001;
     await lookup(target, charge, 1);
-    assert.deepEqual(calls.slice(-2), [env.PROXY_URL, env.RAYOBYTE_PROXY_URL]);
+    assert.deepEqual(calls.slice(-2), [env.RAYOBYTE_PROXY_URL, env.PROXY_URL]);
 });
 
 test('managed fallback follows both invalid public responses, ID-only requests go directly there', async t => {
@@ -93,7 +93,7 @@ test('managed fallback follows both invalid public responses, ID-only requests g
     assert.doesNotMatch(JSON.stringify(fresh), /secret|9999/);
     const idOnly = profileTarget({ user_id: user.id, cache_max_age: '3d' });
     for (let i = 0; i < 2; i++) assert.equal((await lookup(idOnly, assert.fail, 1)).credits_charged, 0);
-    assert.deepEqual(calls, [env.PROXY_URL, env.RAYOBYTE_PROXY_URL, { handle: 'example' },
+    assert.deepEqual(calls, [env.RAYOBYTE_PROXY_URL, env.PROXY_URL, { handle: 'example' },
         { user_id: user.id, cache_max_age: '3d' }, { user_id: user.id, cache_max_age: '3d' }]);
 });
 
@@ -157,6 +157,6 @@ test('GET /v1/tiktok/profile HTTP validation, low balance, overload, timeout and
     await send({ handle: 'timeout' }, 504);
     assert.deepEqual(costs, [1]);
     assert.equal(logs.length, 10);
-    assert.deepEqual(alerts.map(a => a.stage), ['Decodo', 'Rayobyte', 'Queue', 'ScrapeCreators', 'Endpoint']);
+    assert.deepEqual(alerts.map(a => a.stage), ['Rayobyte', 'Decodo', 'Queue', 'ScrapeCreators', 'Endpoint']);
     assert.doesNotMatch(JSON.stringify([alerts, logs]), /secret|fixture|example/);
 });

@@ -5,13 +5,15 @@ const { createSearchParser, searchData } = require('../scrapers/instagram-search
 const { notifyProfileFailure } = require('../utils/notifier');
 
 async function managedSearch({ query }) {
+    const any = require('./getanyapi-instagram');
+    if (any.apiKey()) return any.search(query, any.apiKey());
     const key = process.env.SCRAPE_CREATORS_API_KEY;
     if (!key) throw Error('Search unavailable');
     const url = new URL('https://api.scrapecreators.com/v1/instagram/search');
     url.searchParams.set('query', query);
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(9800)
     });
     if (!response.ok) {
         const statusCode = [400, 404, 422, 429, 504].includes(response.status) ? response.status : 502;

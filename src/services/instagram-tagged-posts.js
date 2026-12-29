@@ -4,6 +4,8 @@ const { createResultLookup } = require('./instagram-media');
 const { ProfileBusyError } = require('./instagram-capacity');
 
 async function fetchTaggedPage(userId, cursor) {
+    const any = require('./getanyapi-instagram');
+    if (any.apiKey()) return any.tagged(userId, cursor, any.apiKey());
     const key = process.env.SCRAPE_CREATORS_API_KEY;
     if (!key) throw Error('Tagged posts unavailable.');
     const url = new URL('https://api.scrapecreators.com/v1/instagram/user/tagged-posts');
@@ -11,7 +13,7 @@ async function fetchTaggedPage(userId, cursor) {
     if (cursor) url.searchParams.set('cursor', cursor);
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(15000)
+        redirect: 'error', signal: AbortSignal.timeout(9800)
     });
     if (!response.ok) {
         const statusCode = [400, 404, 422, 429, 504].includes(response.status) ? response.status : 502;

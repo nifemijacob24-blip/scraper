@@ -16,7 +16,7 @@ function html(connection = list, overrides = {}) {
 }
 const parser = createHighlightsParser('sample', '123');
 const profiles = { handleForId: () => undefined, rememberProfile: () => {} };
-const options = { profiles, primary: 'first', backup: 'second', backupName: 'Rayobyte',
+const options = { profiles, primary: 'second', backup: 'first', backupName: 'Rayobyte',
     fallback: assert.fail, notify: assert.fail };
 
 test('public highlights validate owner, completeness and explicit empty lists', () => {
@@ -44,7 +44,7 @@ test('backup recovers, primary cools down after three failures and alerts are sa
     for (let i = 0; i < 4; i++) assert.equal((await lookup('sample')).highlights_count, 1);
     assert.deepEqual(calls, ['first','second','first','second','first','second','second']);
     assert.equal(alerts.length, 3);
-    assert.ok(alerts.every(e => e.highlights && e.stage === 'Decodo'));
+    assert.ok(alerts.every(e => e.highlights && e.stage === 'Rayobyte'));
     assert.doesNotMatch(JSON.stringify(alerts), /secret/);
 });
 
@@ -97,7 +97,7 @@ test('missing lists and mismatched owners never charge, provider cache hits stay
             return { cached: true, highlights: parser.fromHtml(html()).highlights };
         } });
     assert.equal((await lookup('sample', undefined, '1d', assert.fail)).credits_charged, 0);
-    assert.deepEqual(attempts, ['Decodo', 'Rayobyte', 'managed']);
+    assert.deepEqual(attempts, ['Rayobyte', 'Decodo', 'managed']);
     await assert.rejects(lookup('other', undefined, undefined, assert.fail), /Invalid highlights/);
     const missing = createHighlightsLookup({ ...options, fallback: async () => ({}) });
     await assert.rejects(missing(undefined, '123', undefined, assert.fail), /Invalid highlights/);

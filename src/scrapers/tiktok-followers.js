@@ -28,19 +28,19 @@ function number(value) {
     return value;
 }
 
-function normalize(raw, target) {
+function normalize(raw, target, opaque = false) {
     if (raw?.success !== true || raw.error || !Array.isArray(raw.followers) ||
         (raw.status_code != null && raw.status_code !== 0) ||
         (target.handle && raw.handle != null && raw.handle !== target.handle) ||
         (target.user_id && raw.user_id != null && String(raw.user_id) !== target.user_id)) throw Error('Invalid page');
-    const min_time = number(raw.min_time), max_time = number(raw.max_time), total = number(raw.total);
+    const min_time = opaque ? raw.min_time : number(raw.min_time), max_time = number(raw.max_time), total = number(raw.total);
     const flag = raw.has_more;
     if (flag == null && min_time == null) throw Error('Missing pagination');
     if (flag != null && ![0, 1, true, false, '0', '1'].includes(flag)) throw Error('Invalid pagination');
     const has_more = flag == null ? min_time > 0 && raw.followers.length > 0 : Number(flag) === 1;
-    if (has_more && (!min_time || min_time > 9999999999 ||
+    if (!opaque && has_more && (!min_time || min_time > 9999999999 ||
         (Number(target.min_time) > 0 && min_time >= Number(target.min_time)))) throw Error('Stalled pagination');
-    if (!raw.followers.length && (has_more || raw.message || (!Number(target.min_time) && total !== 0))) {
+    if (!raw.followers.length && (has_more || raw.message || (!Number(target.min_time) && total !== 0 && !(opaque && total == null)))) {
         throw Error('Unverified empty list');
     }
     const seen = new Set(), followers = [];

@@ -1,59 +1,27 @@
 const axios = require('axios');
+const { endpoint, anyApiResult } = require('../scrapers/amazon');
 
-class AmazonFallback {
-    constructor() {
-        this.baseUrl = 'https://www.socialcrawl.dev';
-        this.apiKey = process.env.SOCIALCRAWL_API_KEY;
-
-        if (!this.apiKey) {
-            throw new Error('SOCIALCRAWL_API_KEY not found in environment');
-        }
-    }
-
-    async search(keyword, country, page) {
-        const payload = await this.request('/v1/amazon/product-search', {
-            query: keyword,
-            country,
-            page
+async function fetchAmazon(target, key) {
+    const config = { proxy: false, signal: AbortSignal.timeout(9700), maxRedirects: 0, maxContentLength: 4 * 1024 * 1024 };
+    if (target.url) {
+        const { data } = await axios.get('https://api.scrapecreators.com/v1/amazon/shop', {
+            ...config, params: { url: target.url }, headers: { 'x-api-key': key, Accept: 'application/json' }
         });
-        return this.extractList(payload);
+        if (data?.success !== true) throw Error('Amazon request failed');
+        return data;
     }
 
-    async product(asin, country) {
-        const payload = await this.request('/v1/amazon/product', { asin, country });
-        return payload.data || payload;
-    }
-
-    async storefront(url) {
-        const payload = await this.request('/v1/amazon/shop', { url });
-        return payload.data || payload;
-    }
-
-    async request(path, params) {
-        try {
-            const response = await axios.get(`${this.baseUrl}${path}`, {
-                params,
-                headers: { 'x-api-key': this.apiKey },
-                timeout: 60000
-            });
-
-            if (!response.data?.success) {
-                throw new Error(response.data?.error?.message || response.data?.error || 'SocialCrawl Amazon request failed');
-            }
-
-            return response.data;
-        } catch (error) {
-            throw new Error(`SocialCrawl Amazon: ${error.message}`);
-        }
-    }
-
-    extractList(payload) {
-        const source = payload.data && !Array.isArray(payload.data) ? payload.data : payload;
-        const list = Array.isArray(source)
-            ? source
-            : source.items || source.products || source.results || [];
-        return Array.isArray(list) ? list : [];
-    }
+    const operation = target.asin ? 'product' : 'search';
+    const input = { url: endpoint(target) };
+    if (!target.asin) input.limit = 20;
+    const { data } = await axios.post('https://api.getanyapi.com/v1/run/amazon.' + operation, input, {
+        ...config, headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' }
+    }).catch(error => {
+        // HTTP 404 describes the operation. Only output.found confirms a missing item.
+        if ([400, 404, 422].includes(error.response?.status)) throw Error('Amazon operation unavailable');
+        throw error;
+    });
+    return anyApiResult(data, target);
 }
 
-module.exports = AmazonFallback;
+module.exports = { fetchAmazon };

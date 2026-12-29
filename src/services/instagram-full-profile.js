@@ -37,7 +37,7 @@ function matchesHandle(user, handle) {
 function createTimelineReader({ readPage = publicLookup, browser = browserLookup,
     primary = profileProxy, backup, backupName, notify = notifyProfileFailure,
     parserFactory = createProfileParser } = {}) {
-    const routes = createProxyRoutes(primary, backup, backupName);
+    const routes = createProxyRoutes(primary, backup, backupName, 'Rayobyte');
     return async function readTimeline(handle, trim) {
         let result;
         for (const route of routes) {

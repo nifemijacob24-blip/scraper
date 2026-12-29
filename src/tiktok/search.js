@@ -1,7 +1,7 @@
 const { ProfileBusyError } = require('../services/instagram-capacity');
 
 function searchHandler({ endpoint, searchTarget, defaultLookup, logParams, freshCost = () => 1,
-    paginationError = 'Invalid or expired cursor. Restart pagination.' }, { chargeProfile, logApiRequest, sequenzy, lookup = defaultLookup }) {
+    includeBody = false, paginationError = 'Invalid or expired cursor. Restart pagination.' }, { chargeProfile, logApiRequest, sequenzy, lookup = defaultLookup }) {
     return async (req, res) => {
         const params = {};
         async function send(status, body) {
@@ -11,7 +11,7 @@ function searchHandler({ endpoint, searchTarget, defaultLookup, logParams, fresh
         }
         const fail = (status, error) => send(status, { success: false, error, credits_charged: 0 });
         let target;
-        try { target = searchTarget(req.query); }
+        try { target = searchTarget(includeBody && req.method === 'POST' ? { ...req.query, ...req.body } : req.query); }
         catch (error) { return fail(400, error.message); }
         const { query, cursor, ...options } = target;
         if (logParams) Object.assign(params, logParams(target));

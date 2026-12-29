@@ -17,7 +17,7 @@ function embed(overrides = {}) {
     const body = { require: [['PolarisEmbedSimple', 'init', [], [{ contextJSON }]]] };
     return '<script>s.handle(' + JSON.stringify(body) + ');requireLazy()</script>';
 }
-const options = { primary: 'one', backup: 'two', backupName: 'Rayobyte',
+const options = { primary: 'two', backup: 'one', backupName: 'Rayobyte',
     read: async () => embed(), download: async () => Buffer.from('video'),
     transcribe: async () => ' Spoken words ', notify: assert.fail, fallback: assert.fail };
 
@@ -62,7 +62,7 @@ test('video download retries the backup, speech failure triggers managed fallbac
     });
     const result = await lookup(params, n => stages.push(n));
     assert.equal(result.data.transcripts[0].transcript, 'Recovered');
-    assert.deepEqual(stages, ['one', 'Decodo', 'two', 'Whisper', 'managed', 1]);
+    assert.deepEqual(stages, ['one', 'Rayobyte', 'two', 'Whisper', 'managed', 1]);
 });
 
 test('missing, duplicate, mismatched and silent results never debit or populate cache', async () => {

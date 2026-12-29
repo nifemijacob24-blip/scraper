@@ -41,12 +41,12 @@ test('first page uses public metadata, preserves precision, and shares one charg
     assert.equal(reads, 2);
 });
 
-test('Decodo timeout retries on Rayobyte and browser completes the same account', async () => {
+test('Rayobyte timeout retries on Decodo and browser completes the same account', async () => {
     const attempts = [], alerts = [];
     const lookup = createPostsLookup({ ...options, notify: e => alerts.push(e),
         readPage: async (_, handle, proxy, parse) => {
             attempts.push(proxy);
-            if (proxy === 'decodo') throw Object.assign(Error('sensitive'), { code: 'ERR_CANCELED' });
+            if (proxy === 'ray') throw Object.assign(Error('sensitive'), { code: 'ERR_CANCELED' });
             return parse(script(user));
         },
         browser: async (_, handle, proxy, parser) => {
@@ -55,8 +55,8 @@ test('Decodo timeout retries on Rayobyte and browser completes the same account'
         }
     });
     assert.equal((await read(lookup)).posts.length, 1);
-    assert.deepEqual(attempts, ['decodo', 'ray', 'browser-ray']);
-    assert.equal(alerts[0].stage, 'Decodo');
+    assert.deepEqual(attempts, ['ray', 'decodo', 'browser-decodo']);
+    assert.equal(alerts[0].stage, 'Rayobyte');
     assert.equal(alerts[0].posts, true);
     assert.doesNotMatch(JSON.stringify(alerts), /sensitive/);
 });
@@ -114,7 +114,7 @@ test('ScrapeCreators v2 fallback forwards trim, preserves free hits and rejects 
     const lookup = createPostsLookup({ ...options, fallback: undefined, notify: e => alerts.push(e.stage),
         readPage: async () => { throw Error('offline'); } });
     const page = await read(lookup, null, true, assert.fail);
-    assert.deepEqual(alerts, ['Decodo', 'Rayobyte']);
+    assert.deepEqual(alerts, ['Rayobyte', 'Decodo']);
     assert.equal(urls[0].pathname, '/v2/instagram/user/posts');
     assert.equal(urls[0].searchParams.get('trim'), 'true');
     assert.equal(page.credits_charged, 0);

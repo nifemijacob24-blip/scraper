@@ -1,97 +1,24 @@
-const TrustpilotFallback = require('./trustpilot-fallback');
-const { notifyFailure } = require('../utils/notifier');
+const { createSearch } = require('./getanyapi-search');
+const { request } = require('./trustpilot-fallback');
+const { normalize } = require('../scrapers/trustpilot');
 
-class TrustpilotOrchestrator {
-    constructor() {
-        this.primaryTimeout = 50000;
-        this.fallback = this.initFallback();
-    }
+const endpoints = { reviews: '/v1/trustpilot/reviews', search: '/v1/trustpilot/search' };
 
-    initFallback() {
-        try {
-            const fallback = new TrustpilotFallback();
-            console.log('Trustpilot fallback ready: SocialCrawl');
-            return fallback;
-        } catch (error) {
-            console.warn(`Trustpilot fallback unavailable: ${error.message}`);
-            return null;
-        }
-    }
-
-    async executeReviews(primaryMethod, params) {
-        const errors = [];
-
-        try {
-            const data = await this.withTimeout(primaryMethod(), this.primaryTimeout);
-            return { success: true, data, provider: 'Your Playwright', creditCost: 1 };
-        } catch (error) {
-            errors.push(`[PRIMARY] Trustpilot reviews failed: ${error.message}`);
-        }
-
-        if (this.fallback && params.page === 1 && !params.stars) {
-            try {
-                const data = await this.fallback.reviews(params.domain, params.sort);
-                return { success: true, data, provider: 'SocialCrawl', creditCost: 1 };
-            } catch (error) {
-                errors.push(`[FALLBACK] SocialCrawl Trustpilot reviews failed: ${error.message}`);
-            }
-        } else if (this.fallback) {
-            errors.push('[FALLBACK] SocialCrawl does not support page or stars filters');
-        }
-
-        return this.failure('/v1/trustpilot/reviews', params, errors);
-    }
-
-    async executeSearch(primaryMethod, query) {
-        const errors = [];
-
-        try {
-            const data = await this.withTimeout(primaryMethod(), this.primaryTimeout);
-            return { success: true, data, provider: 'Your Playwright', creditCost: 1 };
-        } catch (error) {
-            errors.push(`[PRIMARY] Trustpilot search failed: ${error.message}`);
-        }
-
-        if (this.fallback) {
-            try {
-                const businesses = await this.fallback.search(query);
-                return {
-                    success: true,
-                    data: {
-                        query,
-                        total_results: businesses.length,
-                        businesses
-                    },
-                    provider: 'SocialCrawl',
-                    creditCost: 1
-                };
-            } catch (error) {
-                errors.push(`[FALLBACK] SocialCrawl Trustpilot search failed: ${error.message}`);
-            }
-        }
-
-        return this.failure('/v1/trustpilot/search', { query }, errors);
-    }
-
-    async failure(endpoint, params, errors) {
-        const error = errors.join(' | ');
-        await notifyFailure({ endpoint, params, statusCode: 503, errorMsg: error });
-        return {
-            success: false,
-            error: 'All Trustpilot providers failed',
-            details: errors,
-            creditCost: 0
-        };
-    }
-
-    withTimeout(promise, timeoutMs) {
-        return Promise.race([
-            promise,
-            new Promise((_, reject) => {
-                setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
-            })
-        ]);
-    }
+function createTrustpilotLookup(kind, { env = process.env, fetchPage = request, ...options } = {}) {
+    const reviews = kind === 'reviews';
+    const keySetting = reviews ? (env.ANYAPI_KEY?.trim() ? 'ANYAPI_KEY' : 'GETANYAPI_KEY') : 'SOCIALCRAWL_API_KEY';
+    return createSearch({
+        endpoint: endpoints[kind], platform: 'Trustpilot', label: 'Trustpilot ' + kind,
+        provider: reviews ? 'GetAnyAPI' : 'SocialCrawl', keySetting,
+        parameters: ({ domain, limit, sort, stars, query }) => reviews ? { domain, limit, sort, stars } : { query },
+        async request(target, key) {
+            const start = performance.now();
+            const result = normalize(kind, await fetchPage(kind, target, key), target);
+            if (performance.now() - start > 10000) throw Object.assign(Error('Timeout'), { statusCode: 504 });
+            return result;
+        },
+        normalize: result => result
+    }, { ...options, env });
 }
 
-module.exports = new TrustpilotOrchestrator();
+module.exports = { endpoints, createTrustpilotLookup };

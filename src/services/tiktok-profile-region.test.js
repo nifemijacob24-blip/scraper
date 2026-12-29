@@ -9,7 +9,7 @@ const { publicApiErrors } = require('../utils/public-api-errors');
 const { universalCacheMiddleware } = require('../../cacheMiddleware');
 const { ProfileBusyError } = require('./instagram-capacity');
 
-const env = { PROXY_URL: 'primary', RAYOBYTE_PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { RAYOBYTE_PROXY_URL: 'primary', PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const target = regionTarget({ handle: ' @Example ' });
 const sample = { success: true, handle: 'Example', profile_url: 'https://www.tiktok.com/@Example/', region: 'us',
     credits_charged: 7, credits_remaining: 9999, debug: 'secret' };
