@@ -120,6 +120,20 @@ function eligible(ad) {
     return ad?.gated_type === 'ELIGIBLE' && ad.contains_sensitive_content !== true && !ad.page_is_deleted;
 }
 
+function emptyCompanyPage(data, connection) {
+    if (!Array.isArray(connection?.edges) || connection.edges.length) return false;
+    const info = connection.page_info;
+    if (connection.count === 0 && info?.has_next_page === false) return true;
+
+    // A matched, healthy page can advertise a raw count and continuation
+    // while returning no public rows. Check the page metadata in the same result.
+    const page = data.ad_library_page_info?.page_info;
+    return Number.isSafeInteger(connection.count) && connection.count > 0 &&
+        info?.has_next_page === true && typeof info.end_cursor === 'string' && !!info.end_cursor.trim() &&
+        data.ad_library_system_status?.system_status?.status === 'NO_KNOWN_ISSUES' &&
+        page?.page_is_deleted === false && page.has_blank_ads === false && page.hidden_ads === 0;
+}
+
 function parseLibrary(html, kind, target) {
     if (kind !== 'ad' && !matchesView(html, target)) throw Error('Unexpected library filters');
     for (const { data, errors } of results(html)) {
@@ -136,9 +150,8 @@ function parseLibrary(html, kind, target) {
         const connection = main.search_results_connection;
         const info = connection?.page_info;
         // Facebook can include an end_cursor even when there is no next page.
-        if (kind === 'company' && connection?.count === 0 && Array.isArray(connection.edges) &&
-            connection.edges.length === 0 && info?.has_next_page === false) {
-            return { success: true, searchResultsCount: 0, results: [], cursor: null };
+        if (kind === 'company' && emptyCompanyPage(data, connection)) {
+            return { success: true, has_more: false, results: [], cursor: null };
         }
         if (!Number.isSafeInteger(connection?.count) || connection.count < 1 ||
             !Array.isArray(connection.edges) || !connection.edges.length || typeof info?.has_next_page !== 'boolean' ||

@@ -14,7 +14,7 @@ const id = '12345678901234567890', pageId = '45';
 const snapshot = { page_id: pageId, page_name: 'Example', body: { text: 'One<br>Two' } };
 const row = { snapshot, ad_archive_id: id, is_active: false };
 
-function documentFor(kind, overrides = {}, connection) {
+function documentFor(kind, overrides = {}, connection, metadata = {}) {
     const ad = { ...row, is_active: true, gated_type: 'ELIGIBLE', start_date: 1700000000, ...overrides };
     const entryPointParams = { searchType: kind === 'company' ? 'page' : 'keyword_unordered',
         country: 'ALL', adType: 'all', activeStatus: 'active', mediaType: 'all', viewAllPageID: pageId,
@@ -22,7 +22,7 @@ function documentFor(kind, overrides = {}, connection) {
     const main = kind === 'ad' ? { deeplink_ad_archive_result: { deeplink_ad_archive: ad } } :
         { search_results_connection: connection ?? { count: 7, edges: [{ node: { collated_results: [ad] } }],
             page_info: { has_next_page: true, end_cursor: 'public+/=' } } };
-    const data = { ad_library_main: main, xfb_ad_library_is_captcha_required: false };
+    const data = { ad_library_main: main, xfb_ad_library_is_captcha_required: false, ...metadata };
     const body = { require: [{ entryPointRoot: { entryPointParams } }, { __bbox: { result: { data } } }] };
     return '<script type="application/json">' + JSON.stringify(body) + '</script>';
 }
@@ -40,6 +40,10 @@ module.exports = function check(kind) {
     if (kind === 'company') test(name + ' stops on confirmed empty pages without a debit or alert', async () => {
         const app = express(), calls = [], logs = [], alerts = [];
         const empty = { count: 0, edges: [], page_info: { has_next_page: false, end_cursor: 'unused' } };
+        const noVisibleRows = { count: 52, edges: [], page_info: { has_next_page: true, end_cursor: 'opaque' } };
+        const pageInfo = { page_is_deleted: false, has_blank_ads: false, hidden_ads: 0 };
+        const metadata = { ad_library_page_info: { page_info: pageInfo },
+            ad_library_system_status: { system_status: { status: 'NO_KNOWN_ISSUES' } } };
         const page = { ads: [], has_more: false, cursor: null };
         app.use('/v1', publicApiErrors, universalCacheMiddleware, (req, res, next) => {
             req.user = { credits: 7449 };
@@ -47,13 +51,17 @@ module.exports = function check(kind) {
         });
         mountAds(app, { env: gateways, notify: e => alerts.push(e), chargeProfile: assert.fail,
             logApiRequest: async (_, path, cost) => logs.push([path, cost]),
-            read: async (_, proxy) => { calls.push(proxy); return documentFor(kind, {}, empty); },
+            read: async (q, proxy) => {
+                calls.push(proxy);
+                return q.companyName ? documentFor(kind, {}, noVisibleRows, metadata) : documentFor(kind, {}, empty);
+            },
             fetchPage: async q => {
                 calls.push('managed');
                 return q.cursor ? { success: true, results: [], cursor: null, credits_charged: 5 } :
                     { success: true, ...page, credits_remaining: 9999, credits_charged: 0 };
             } });
-        for (const params of [target, { companyName: 'Example' }, { ...target, cursor: 'next' }]) {
+        for (const params of [target, { ...target, companyName: 'Example', country: 'ALL' },
+            { companyName: 'Example' }, { ...target, cursor: 'next' }]) {
             const req = new IncomingMessage(null), res = new ServerResponse(req);
             req.method = params === target ? 'GET' : 'POST';
             req.url = endpoint;
@@ -63,11 +71,17 @@ module.exports = function check(kind) {
             assert.equal(res.statusCode, 200);
             assert.deepEqual(JSON.parse(raw), { success: true, credits_remaining: 7449, credits_charged: 0, ...page });
         }
-        assert.deepEqual(calls, ['decodo', 'managed', 'managed']);
+        assert.deepEqual(calls, ['decodo', 'decodo', 'managed', 'managed']);
         assert.deepEqual(alerts, []);
-        assert.deepEqual(logs, Array(3).fill([endpoint, 0]));
+        assert.deepEqual(logs, Array(4).fill([endpoint, 0]));
 
         const { parseLibrary } = require('../scrapers/facebook-ad-library');
+        for (const change of [{ xfb_ad_library_is_captcha_required: true }, { ad_library_system_status: null },
+            { ad_library_page_info: null }, ...[{ hidden_ads: 1 }, { has_blank_ads: true }, { page_is_deleted: true }]
+                .map(flags => ({ ad_library_page_info: { page_info: { ...pageInfo, ...flags } } }))]) {
+            assert.throws(() => parseLibrary(documentFor(kind, {}, noVisibleRows, { ...metadata, ...change }), kind, target));
+        }
+        assert.throws(() => parseLibrary(documentFor(kind, {}, noVisibleRows, metadata), kind, { pageId: '99' }));
         for (const change of [{ count: 1 }, { page_info: null }, { page_info: { has_next_page: true } }]) {
             assert.throws(() => parseLibrary(documentFor(kind, {}, { ...empty, ...change }), kind, target));
         }

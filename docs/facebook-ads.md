@@ -13,6 +13,8 @@ Use the existing API key and the following paths. A successful fresh result norm
 
 When a company has no matching ads, retrieval stops immediately without trying another provider. The endpoint returns HTTP 200 with `success: true`, `ads: []`, `has_more: false`, `cursor: null`, `credits_charged: 0` and the customer's unchanged balance. A blocked or incomplete page still triggers normal failure handling.
 
+For page ID lookups, an empty first page describes the public rows returned for that view. Facebook can include a positive count and a continuation even when it returns no rows. In that case the endpoint ends the feed only when the matched response reports normal service, no hidden or blank ads, and a non-deleted page. This does not establish that the advertiser has no ads elsewhere or that subsequent pages would be empty.
+
 - Both single-ad routes accept `id` or a full Ad Library URL in `url`. For example, use `url=https%3A%2F%2Fwww.facebook.com%2Fads%2Flibrary%2F%3Fid%3D1538635204748433`. If both parameters are supplied, they must identify the same ad. Send large IDs as strings.
 - Details include the advertiser, creative, duration, platforms and available audience reach. Public pages can omit reach or targeting. Missing reach stays null. An ad's destination page, headline or body text cannot establish what was spoken in the video.
 - Transcript responses contain `ad_id`, `url`, `transcript_available` and `transcript`. [GetAnyAPI](getanyapi.md) handles ad transcripts. Unavailable transcripts cost zero credits.
