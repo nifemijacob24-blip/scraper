@@ -28,10 +28,12 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
     let failures = 0, resumeAt = 0;
     const alerts = new Map();
 
-    function alert(stage, statusCode, method) {
+    function alert(stage, statusCode, method, busy) {
         if (alerts.get(stage) > now()) return;
         alerts.set(stage, now() + 60000);
-        const errorMsg = stage === 'Queue' ? label + ' capacity reached.' :
+        const queue = ['browser', 'lookup'].includes(busy?.queue) ? busy.queue : null;
+        const errorMsg = queue ? label + ' ' + queue + (busy.timedOut ? ' queue wait timed out.' : ' queue is full.') :
+            stage === 'Queue' ? label + ' capacity reached.' :
             stage === 'Endpoint' ? label + ' did not deliver a result.' :
             label + ' attempt failed validation or retrieval.';
         Promise.resolve().then(() => notify({ endpoint, stage, statusCode, errorMsg,
@@ -69,7 +71,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
         try {
             return await lookup({ ...target, method, cache_max_age: allowCache && !target.cursor ? target.cache_max_age : undefined }, charge, balance);
         } catch (error) {
-            if (error instanceof ProfileBusyError) alert('Queue', 503, method);
+            if (error instanceof ProfileBusyError) alert('Queue', 503, method, error);
             else if (![400, 403, 404, 422].includes(error.statusCode)) alert('Endpoint', statusOf(error), method);
             throw error;
         }

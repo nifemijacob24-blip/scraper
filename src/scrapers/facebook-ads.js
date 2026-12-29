@@ -98,13 +98,23 @@ function transcript(payload, target) {
 }
 
 function results(payload, target, search) {
-    const rows = search ? payload.searchResults : payload.results;
+    const { results: companyRows = payload.ads } = payload;
+    const rows = search ? payload.searchResults : companyRows;
     const cursor = payload.cursor || null;
     const total = payload.searchResultsCount;
     if (!Array.isArray(rows) || (total != null && (!Number.isSafeInteger(total) || total < 0)) ||
         (cursor && (typeof cursor !== 'string' || !cursor.trim() || cursor === target.cursor)) ||
-        (payload.has_more === true && !cursor) || (rows.length && total === 0) ||
-        (!rows.length && (cursor || (!target.cursor && total !== 0)))) invalid();
+        (payload.has_more === true && !cursor) || (rows.length && total === 0)) invalid();
+    if (!rows.length) {
+        if (cursor || (!target.cursor && total > 0)) invalid();
+        if (search) {
+            if (!target.cursor && total !== 0) invalid();
+        } else {
+            const terminal = total === 0 || payload.has_more === false || payload.cursor === null || target.cursor;
+            if (!terminal || payload.cursor != null || (payload.has_more !== undefined && payload.has_more !== false) ||
+                (payload.ads !== undefined && (!Array.isArray(payload.ads) || payload.ads.length))) invalid();
+        }
+    }
     const ads = rows.map(adRow);
     if (new Set(ads.map(ad => ad.id)).size !== ads.length ||
         (target.pageId && ads.some(ad => ad.advertiser.id !== target.pageId))) invalid();
@@ -118,7 +128,8 @@ function normalize(kind, payload, target) {
     const data = kind === 'ad' ? details(raw, target) : kind === 'transcript' ? transcript(raw, target) :
         results(raw, target, kind === 'search');
     return { data, cached: payload.cached === true || payload.cached_at != null,
-        credits_charged: data.transcript_available === false ? 0 : payload.credits_charged };
+        credits_charged: data.transcript_available === false || (kind === 'company' && !data.ads.length)
+            ? 0 : payload.credits_charged };
 }
 
 module.exports = { normalize };

@@ -14,13 +14,13 @@ const id = '12345678901234567890', pageId = '45';
 const snapshot = { page_id: pageId, page_name: 'Example', body: { text: 'One<br>Two' } };
 const row = { snapshot, ad_archive_id: id, is_active: false };
 
-function documentFor(kind, overrides = {}) {
+function documentFor(kind, overrides = {}, connection) {
     const ad = { ...row, is_active: true, gated_type: 'ELIGIBLE', start_date: 1700000000, ...overrides };
     const entryPointParams = { searchType: kind === 'company' ? 'page' : 'keyword_unordered',
         country: 'ALL', adType: 'all', activeStatus: 'active', mediaType: 'all', viewAllPageID: pageId,
         queryString: 'shoes' };
     const main = kind === 'ad' ? { deeplink_ad_archive_result: { deeplink_ad_archive: ad } } :
-        { search_results_connection: { count: 7, edges: [{ node: { collated_results: [ad] } }],
+        { search_results_connection: connection ?? { count: 7, edges: [{ node: { collated_results: [ad] } }],
             page_info: { has_next_page: true, end_cursor: 'public+/=' } } };
     const data = { ad_library_main: main, xfb_ad_library_is_captcha_required: false };
     const body = { require: [{ entryPointRoot: { entryPointParams } }, { __bbox: { result: { data } } }] };
@@ -37,22 +37,65 @@ module.exports = function check(kind) {
         { [kind === 'company' ? 'results' : 'searchResults']: [row], searchResultsCount: 5, cursor: 'next+/=' };
     const payload = { ...result, success: true, credits_remaining: 9999, credits_charged: 5, debug: 'secret' };
 
+    if (kind === 'company') test(name + ' stops on confirmed empty pages without a debit or alert', async () => {
+        const app = express(), calls = [], logs = [], alerts = [];
+        const empty = { count: 0, edges: [], page_info: { has_next_page: false, end_cursor: 'unused' } };
+        const page = { ads: [], has_more: false, cursor: null };
+        app.use('/v1', publicApiErrors, universalCacheMiddleware, (req, res, next) => {
+            req.user = { credits: 7449 };
+            next();
+        });
+        mountAds(app, { env: gateways, notify: e => alerts.push(e), chargeProfile: assert.fail,
+            logApiRequest: async (_, path, cost) => logs.push([path, cost]),
+            read: async (_, proxy) => { calls.push(proxy); return documentFor(kind, {}, empty); },
+            fetchPage: async q => {
+                calls.push('managed');
+                return q.cursor ? { success: true, results: [], cursor: null, credits_charged: 5 } :
+                    { success: true, ...page, credits_remaining: 9999, credits_charged: 0 };
+            } });
+        for (const params of [target, { companyName: 'Example' }, { ...target, cursor: 'next' }]) {
+            const req = new IncomingMessage(null), res = new ServerResponse(req);
+            req.method = params === target ? 'GET' : 'POST';
+            req.url = endpoint;
+            if (req.method === 'GET') req.url += '?' + new URLSearchParams(params);
+            else req.body = params;
+            const raw = await new Promise((resolve, reject) => { res.end = resolve; app.handle(req, res, reject); });
+            assert.equal(res.statusCode, 200);
+            assert.deepEqual(JSON.parse(raw), { success: true, credits_remaining: 7449, credits_charged: 0, ...page });
+        }
+        assert.deepEqual(calls, ['decodo', 'managed', 'managed']);
+        assert.deepEqual(alerts, []);
+        assert.deepEqual(logs, Array(3).fill([endpoint, 0]));
+
+        const { parseLibrary } = require('../scrapers/facebook-ad-library');
+        for (const change of [{ count: 1 }, { page_info: null }, { page_info: { has_next_page: true } }]) {
+            assert.throws(() => parseLibrary(documentFor(kind, {}, { ...empty, ...change }), kind, target));
+        }
+        const { normalize } = require('../scrapers/facebook-ads');
+        for (const partial of [{ results: [] }, { ...page, searchResultsCount: 2 }, { ...page, has_more: true },
+            { ...page, cursor: 'next' }, { ...page, error: 'failed' }]) {
+            assert.throws(() => normalize(kind, { success: true, ...partial }, target));
+        }
+    });
+
     if (kind !== 'transcript') {
-        test(name + ' validates Rayobyte, recovers via Decodo, then uses managed only when needed', async () => {
+        const [primary, backup] = kind === 'company' ? ['Decodo', 'Rayobyte'] : ['Rayobyte', 'Decodo'];
+        const first = primary.toLowerCase(), second = backup.toLowerCase();
+        test(name + ' validates ' + primary + ', recovers via ' + backup + ', then uses managed only when needed', async () => {
             const attempts = [], alerts = [];
             let fail = false;
             const lookup = createAdsLookup(kind, { env: gateways, notify: e => alerts.push(e), read: async (q, proxy) => {
                 attempts.push(proxy);
                 if (fail) throw Error('secret');
-                return proxy === 'rayobyte' ? documentFor(kind, { gated_type: 'RESTRICTED' }) : documentFor(kind);
+                return proxy === first ? documentFor(kind, { gated_type: 'RESTRICTED' }) : documentFor(kind);
             }, fetchPage: async () => { attempts.push('managed'); return payload; } });
             const reply = await lookup(target, n => assert.equal(n, 1), 1);
             assert.equal(list ? reply.data.ads[0].id : reply.data.ad_id, id);
-            assert.deepEqual(attempts, ['rayobyte', 'decodo']);
+            assert.deepEqual(attempts, [first, second]);
             fail = true;
             for (let n = 0; n < 3; n++) await lookup(target, () => {}, 1);
-            assert.deepEqual(attempts.slice(2), ['rayobyte','decodo','managed','rayobyte','decodo','managed','decodo','managed']);
-            assert.deepEqual(alerts.map(a => a.stage), ['Rayobyte','Decodo']);
+            assert.deepEqual(attempts.slice(2), [first, second, 'managed', first, second, 'managed', second, 'managed']);
+            assert.deepEqual(alerts.map(a => a.stage), [primary, backup]);
             assert.doesNotMatch(JSON.stringify(alerts), /secret/);
         });
 

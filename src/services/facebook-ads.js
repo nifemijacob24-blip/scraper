@@ -32,6 +32,7 @@ function createAdsLookup(kind, { env = process.env, now = Date.now, read = readL
     function mode(useBrowser) {
         const publicLookup = useBrowser ? proxyLookup({
             env, now, read, run: runBrowser,
+            preferred: kind === 'company' ? 'Decodo' : 'Rayobyte',
             eligible: target => kind !== 'company' || !!target.pageId,
             normalize: (html, target) => normalize(kind, parseLibrary(html, kind, target), target)
         }) : undefined;

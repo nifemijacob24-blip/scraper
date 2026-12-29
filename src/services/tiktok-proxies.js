@@ -1,10 +1,10 @@
 const { createProxyRoutes, backupSettings } = require('./instagram-basic-profile');
 const { ProfileBusyError } = require('./instagram-capacity');
 
-function proxyLookup({ env, now, read, normalize, run = task => task(), eligible = () => true }) {
+function proxyLookup({ env, now, read, normalize, run = task => task(), eligible = () => true, preferred = 'Rayobyte' }) {
     const { backup, backupName } = backupSettings(env);
     // Shared by TikTok, LinkedIn, Facebook and Twitter.
-    const routes = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName, 'Rayobyte').filter(route => route.proxy);
+    const routes = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName, preferred).filter(route => route.proxy);
 
     return async function publicLookup(target, warn, { allowedProxies, onShell } = {}) {
         if (!eligible(target)) return;

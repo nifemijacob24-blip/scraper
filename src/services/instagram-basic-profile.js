@@ -220,8 +220,8 @@ const capacity = {
 };
 
 const queues = {
-    runLookup: createQueue(capacity.concurrency, capacity.queueLimit, capacity.waitMs),
-    runBrowser: createQueue(capacity.browserConcurrency, Math.min(4, capacity.concurrency), capacity.waitMs)
+    runLookup: createQueue(capacity.concurrency, capacity.queueLimit, capacity.waitMs, 'lookup'),
+    runBrowser: createQueue(capacity.browserConcurrency, Math.min(4, capacity.concurrency), capacity.waitMs, 'browser')
 };
 const profileProxy = basicProfileProxy(process.env.PROXY_URL, process.env.IG_BASIC_DECODO_PORT?.trim());
 const getBasicProfile = createLookup(directLookup, scrapeCreators, browserLookup, {

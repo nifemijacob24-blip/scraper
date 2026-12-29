@@ -1,6 +1,6 @@
 # Facebook Ad Library
 
-Use the existing API key and the following paths. A successful fresh result costs one customer credit, including each page. Cache hits, simultaneous requests sharing the same lookup, failures and an explicit unavailable transcript cost zero. Responses include `credits_charged` and successful responses include the customer's `credits_remaining`.
+Use the existing API key and the following paths. A successful fresh result normally costs one customer credit per page. Confirmed empty company ads pages, cache hits, simultaneous requests sharing the same lookup, failures and an explicit unavailable transcript cost zero. Responses include `credits_charged` and successful responses include the customer's `credits_remaining`.
 
 | Method | Example | Retrieval |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ Use the existing API key and the following paths. A successful fresh result cost
 | GET or POST | `/v1/facebook/adLibrary/company/ads?pageId=15087023444&country=US` | Public first page by page ID, managed continuation or company name lookup |
 
 ## Inputs and output
+
+When a company has no matching ads, retrieval stops immediately without trying another provider. The endpoint returns HTTP 200 with `success: true`, `ads: []`, `has_more: false`, `cursor: null`, `credits_charged: 0` and the customer's unchanged balance. A blocked or incomplete page still triggers normal failure handling.
 
 - Both single-ad routes accept `id` or a full Ad Library URL in `url`. For example, use `url=https%3A%2F%2Fwww.facebook.com%2Fads%2Flibrary%2F%3Fid%3D1538635204748433`. If both parameters are supplied, they must identify the same ad. Send large IDs as strings.
 - Details include the advertiser, creative, duration, platforms and available audience reach. Public pages can omit reach or targeting. Missing reach stays null. An ad's destination page, headline or body text cannot establish what was spoken in the video.
@@ -21,7 +23,7 @@ Use the existing API key and the following paths. A successful fresh result cost
 
 ## Operations
 
-The public paths use Playwright Chromium through Rayobyte, then Decodo, then ScrapeCreators. The service uses the shared browser queue and lookup queue. Ensure the Chromium installed by the project's postinstall command and its Linux libraries are available on the host. Browser requests block media, images, fonts and stylesheets. The parser uses structured data from the requested public document. It checks search filters, advertiser IDs, ad identity and page boundaries. Unverified empty results, missing data and incomplete pages advance to the next provider.
+Company ads first pages by page ID use Decodo, then Rayobyte, then ScrapeCreators. Keyword search and ad details keep Rayobyte first, then Decodo, then ScrapeCreators. Public lookups use Playwright Chromium. The shared browser queue defaults to one active browser and four waiting requests. The shared lookup queue defaults to 16 active and 16 waiting. Each queue allows up to 10 seconds of waiting by default. Queue alerts identify the queue and whether it filled up or the wait expired. Overload returns HTTP 503 with Retry-After set to 5 seconds and no debit or paid fallback. Ensure the Chromium installed by the project's postinstall command and its Linux libraries are available on the host. Browser requests block media, images, fonts and stylesheets. The parser uses structured data from the requested public document. It checks search filters, advertiser IDs, ad identity and page boundaries. Unverified empty results, missing data and incomplete pages advance to the next provider.
 
 Each attempt has a 10-second limit through validation. Queueing and multiple attempts can take longer in total. Local overload returns HTTP 503 with a five-second retry interval and does not trigger paid work. Failures issue grouped alerts without query text, cursors, proxy URLs or provider credentials.
 
