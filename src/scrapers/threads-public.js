@@ -4,13 +4,13 @@ const cheerio = require('cheerio');
 const origin = 'https://www.threads.com';
 const maxBytes = 6 * 1024 * 1024;
 
-function records(html) {
+function records(html, kind) {
     const $ = cheerio.load(html, { xml: { xmlMode: false } });
     const results = [];
     function visit(value, depth) {
         if (!value || typeof value !== 'object' || depth > 24) return;
         if (value.__bbox?.result?.data) {
-            results.push(value.__bbox.result.data);
+            if (kind !== 'search' || !value.__bbox.result.errors?.length) results.push(value.__bbox.result.data);
             return;
         }
         for (const item of Object.values(value)) visit(item, depth + 1);
@@ -25,8 +25,11 @@ function records(html) {
 
 function extract(kind, results, target) {
     if (kind === 'users') {
-        const edges = results.find(r => r?.xdt_api__v1__users__search_connection)?.xdt_api__v1__users__search_connection.edges;
+        const connection = results.find(r => r?.xdt_api__v1__users__search_connection)?.xdt_api__v1__users__search_connection;
+        const edges = connection?.edges;
         if (edges?.length) return { users: edges.map(edge => edge.node) };
+        if (Array.isArray(edges) && !connection.inform_module && typeof connection.rank_token === 'string' &&
+            connection.rank_token.trim() && !connection.page_info?.has_next_page) return { users: [] };
         return;
     }
     if (kind === 'profile' || kind === 'posts') {
@@ -40,6 +43,8 @@ function extract(kind, results, target) {
     }
     if (kind === 'search') {
         const feed = results.find(r => r.searchResults?.edges)?.searchResults;
+        if (Array.isArray(feed?.edges) && !feed.edges.length && !feed.inform_module &&
+            feed.page_info?.has_next_page === false && feed.page_info.end_cursor == null) return { posts: [] };
         if (!feed?.edges.length) return;
         return { posts: feed.edges.map(edge => edge.node.thread.thread_items[0].post) };
     }
@@ -82,11 +87,17 @@ async function read(kind, target, proxy) {
                     const actual = new URL(r.url());
                     if (!r.ok() || actual.origin !== origin || actual.pathname !== '/api/graphql' ||
                         Number(r.headers()['content-length']) > maxBytes) return false;
+                    const variables = new URLSearchParams(r.request().postData()).get('variables');
+                    try { if (JSON.parse(variables)?.query !== target.query) return false; } catch { return false; }
                     const body = await r.body();
                     if (body.length > maxBytes) return false;
                     const rows = [];
                     for (const line of body.toString().split('\n')) {
-                        try { rows.push(JSON.parse(line.replace(/^for \(;;\);/, '')).data); } catch {}
+                        try {
+                            const payload = JSON.parse(line.replace(/^for \(;;\);/, ''));
+                            if (payload.errors?.length) return false;
+                            if (payload.data) rows.push(payload.data);
+                        } catch {}
                     }
                     const match = extract(kind, rows, target);
                     if (match) result = match;
@@ -103,7 +114,7 @@ async function read(kind, target, proxy) {
                     Number(r.headers()['content-length']) > maxBytes) return false;
                 const bytes = await r.body();
                 if (bytes.length > maxBytes) return false;
-                const match = extract(kind, records(bytes.toString()), target);
+                const match = extract(kind, records(bytes.toString(), kind), target);
                 if (match) result = match;
                 return !!match;
             }, { timeout: remaining() });

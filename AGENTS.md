@@ -2,6 +2,14 @@
 
 These rules apply to every platform in this repository. Serve reliable public data, control provider costs and keep the existing API compatible. Follow the user's latest explicit instructions when product rules change. Keep platform-specific settings, exceptions and examples in the relevant platform documentation.
 
+## SignalQub changelog
+
+Document every SignalQub SaaS change in the same task, including fixes, new features, API behavior, pricing, limits, performance and documentation changes. Update the public `Changelog()` in `C:\Users\hp\OneDrive\Documents\maps\pinqub-2\src\pages\Resources.jsx` before handoff.
+
+- Follow the existing JSX format, newest date first. Reuse the day's heading and combine related changes without duplicating entries. Mark pending releases clearly until deployment is confirmed.
+- Write for customers. Explain what changed, which endpoints or features are affected, any billing impact and what customers need to do. Keep credentials, customer data, providers and private infrastructure details out of the public changelog.
+- Verify the JSX and review both repositories' diffs. If the frontend is unavailable, provide the exact pending entry in the handoff and identify the blocker.
+
 ## Before changing an endpoint
 
 1. Start in [server.js](server.js). Follow mounted routers into their platform folders. Trace authentication, [cache middleware](cacheMiddleware.js), extraction, billing, logging and alerts. Check the platform's documentation and tests.

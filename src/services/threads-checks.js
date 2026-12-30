@@ -25,6 +25,29 @@ function check(kind) {
     const options = { env, notify: () => {}, read: assert.fail };
     const provider = 'ScrapeCreators';
 
+    if (kind === 'search' || kind === 'users') test(name + ' completes verified empty searches on the first proxy', async () => {
+        const { extract, records } = require('../scrapers/threads-public');
+        const field = kind === 'users' ? 'xdt_api__v1__users__search_connection' : 'searchResults';
+        const connection = kind === 'users' ? { edges: [], rank_token: 'token' } :
+            { edges: [], page_info: { has_next_page: false, end_cursor: null } };
+        const data = { [field]: connection };
+        for (const partial of [{ edges: [] }, { ...connection, inform_module: {} },
+            { ...connection, page_info: { has_next_page: true } }]) {
+            assert.equal(extract(kind, [{ [field]: partial }], target), undefined);
+        }
+        if (kind === 'search') {
+            const source = JSON.stringify({ __bbox: { result: { data, errors: [{}] } } });
+            assert.deepEqual(records('<script type="application/json">' + source + '</script>', kind), []);
+        }
+        const calls = [], alerts = [];
+        const lookup = createThreadsLookup(kind, { env: proxyEnv, notify: e => alerts.push(e), fetchPage: assert.fail,
+            read: async (_, q, proxy) => { calls.push(proxy); return extract(kind, [data], q); } });
+        const result = await lookup(target, n => assert.equal(n, price), price);
+        assert.deepEqual(result.data, kind === 'users' ? { users: [] } : { posts: [] });
+        assert.deepEqual(calls, ['ray']);
+        assert.deepEqual(alerts, []);
+    });
+
     test(name + ' enforces cache policy and uses backup on malformed primary results', async () => {
         let count = 0;
         const lookup = createThreadsLookup(kind, { env: proxyEnv, now: () => 1, notify: () => {},

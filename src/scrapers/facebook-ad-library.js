@@ -123,13 +123,14 @@ function eligible(ad) {
 function emptyCompanyPage(data, connection) {
     if (!Array.isArray(connection?.edges) || connection.edges.length) return false;
     const info = connection.page_info;
-    if (connection.count === 0 && info?.has_next_page === false) return true;
+    if (typeof info?.has_next_page !== 'boolean') return false;
+    if (connection.count === 0) return !info.has_next_page;
+    if (info.has_next_page && (typeof info.end_cursor !== 'string' || !info.end_cursor.trim())) return false;
 
-    // A matched, healthy page can advertise a raw count and continuation
+    // A matched, healthy page can advertise a raw count with or without a continuation
     // while returning no public rows. Check the page metadata in the same result.
     const page = data.ad_library_page_info?.page_info;
     return Number.isSafeInteger(connection.count) && connection.count > 0 &&
-        info?.has_next_page === true && typeof info.end_cursor === 'string' && !!info.end_cursor.trim() &&
         data.ad_library_system_status?.system_status?.status === 'NO_KNOWN_ISSUES' &&
         page?.page_is_deleted === false && page.has_blank_ads === false && page.hidden_ads === 0;
 }

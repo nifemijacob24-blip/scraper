@@ -17,6 +17,7 @@ GET /v1/threads/search/users?query=coffee
 - Search takes a nonblank query up to 500 characters. The [managed search API](https://docs.scrapecreators.com/v1/threads/search/) no longer supports date filtering. Optional `start_date` and `end_date` apply locally to the single returned batch, inclusive in UTC using YYYY-MM-DD. A filtered batch can be empty even if older matching posts exist.
 - Post accepts full threads.com and threads.net post links, strips tracking parameters and returns `post`, `comments`, `threadItems`, `relatedPosts`, `cached` and `cached_at`. Use the full /@handle/post/code link when possible. Short /t/code links can require paid fallback if redirected. Public comments include replies visible within the returned groups.
 - User search accepts a query and returns `users`. The browser reads the account search response separately from keyword search.
+- Completed searches with no matches return HTTP 200 with `posts: []` or `users: []` at the usual fresh search price. Keyword search checks for a terminal page. Account search verifies the query and ranking token. Incomplete or blocked responses still use fallback.
 - User posts, search and post accept `trim=true` or `false` (default). Trimmed posts retain available identifiers, caption, code, likes, timestamp, author and link. No route offers a cursor.
 - Only profile and post accept `cache_max_age`. Choose 1d, 3d, 7d, 14d or 30d. Omit it for fresh requests. Provider hits do not reset the cache age.
 
