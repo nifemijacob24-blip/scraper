@@ -5,6 +5,36 @@ const assert = require('node:assert/strict');
 const { createQueue, ProfileBusyError } = require('./instagram-capacity');
 const { createAdsLookup, endpoints } = require('./facebook-ads');
 
+test('GET ' + endpoints.company + ' distinguishes two proxy warnings from final failure', async () => {
+    const alerts = [];
+    let failed = false;
+    const lookup = createAdsLookup('company', {
+        env: { PROXY_URL: 'dec', RAYOBYTE_PROXY_URL: 'ray', SCRAPE_CREATORS_API_KEY: 'fixture' },
+        notify: event => alerts.push(event),
+        read: async (_, proxy) => {
+            if (proxy === 'dec') throw Error('page.goto: net::ERR_FAILED secret');
+            return '<html>secret</html>';
+        },
+        fetchPage: async () => {
+            if (failed) throw Error('secret');
+            return { success: true, results: [], searchResultsCount: 0, credits_charged: 0 };
+        }
+    });
+    const target = { pageId: '792279647524002', country: 'ALL', companyName: 'DORIGENN' };
+    const result = await lookup(target, assert.fail, 1);
+    assert.equal(result.credits_charged, 0);
+    assert.deepEqual(result.data.ads, []);
+    assert.deepEqual(alerts.map(e => [e.stage, e.warning, e.statusCode]),
+        [['Decodo', true, 502], ['Rayobyte', true, 502]]);
+    assert.match(alerts[0].errorMsg, /network failure after \d+ ms/);
+    assert.match(alerts[1].errorMsg, /filters did not match/);
+    failed = true;
+    await assert.rejects(lookup(target, assert.fail, 1), { statusCode: 502 });
+    assert.deepEqual(alerts.map(e => e.stage), ['Decodo', 'Rayobyte', 'ScrapeCreators', 'Endpoint']);
+    assert.ok(!alerts.at(-1).warning);
+    assert.doesNotMatch(JSON.stringify(alerts), /secret|fixture|DORIGENN|792279647524002/);
+});
+
 test('GET ' + endpoints.company + ' identifies the saturated queue and never pays for overflow', async () => {
     for (const [queue, waiting, reason] of [['browser', 0, 'is full'], ['lookup', 1, 'wait timed out']]) {
         const alerts = [];

@@ -137,8 +137,14 @@ function emptyCompanyPage(data, connection) {
 
 function parseLibrary(html, kind, target) {
     if (kind !== 'ad' && !matchesView(html, target)) throw Error('Unexpected library filters');
+    let failure = 'Incomplete public ads';
     for (const { data, errors } of results(html)) {
         const main = data.ad_library_main;
+        if (kind === 'company' && main?.search_results_connection) {
+            if (data.xfb_ad_library_is_captcha_required === true) failure = 'Library challenge';
+            else if (errors?.length) failure = 'Library response errors';
+            else if (main.search_results_connection.edges?.length === 0) failure = 'Unverified empty ads';
+        }
         if (!main || errors?.length || data.xfb_ad_library_is_captcha_required !== false) continue;
         if (kind === 'ad') {
             const ad = main.deeplink_ad_archive_result?.deeplink_ad_archive;
@@ -167,7 +173,7 @@ function parseLibrary(html, kind, target) {
             cursor: info.has_next_page ? info.end_cursor : null,
             [kind === 'search' ? 'searchResults' : 'results']: rows };
     }
-    throw Error('Incomplete public ads');
+    throw Error(failure);
 }
 
 module.exports = { readLibrary, parseLibrary, libraryUrl };

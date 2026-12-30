@@ -31,6 +31,8 @@ Each attempt has a 10-second limit through validation. Queueing and multiple att
 
 ## Local verification
 
+Company ads proxy warnings describe a single attempt. The elapsed time excludes queue wait. A 502 warning can indicate a browser, network or validation problem. Check the request log for the final HTTP status and charge. Discord groups repeated alerts for each stage for 60 seconds, so alerts alone cannot identify the outcome of an individual request.
+
 Direct HTTP returned 403 through both gateways. A normal browser navigation could load a subsequent public document. The table reports local browser retrieval through extraction and validation, one sample per successful cell, in seconds. No region override or cache was used. Search rows used the first page, active ads and US country. These are individual attempts, not deployed throughput estimates.
 
 | Request | Rayobyte | Decodo | Outcome |

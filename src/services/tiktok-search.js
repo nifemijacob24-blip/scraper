@@ -12,7 +12,7 @@ function statusOf(error) {
 
 function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs = 25000, label = 'TikTok search', allowCache = false,
     providerPath = endpoint, freshCost, formatHit, forwardCacheAge = false, platform = 'TikTok',
-    provider = 'ScrapeCreators', keySetting = 'SCRAPE_CREATORS_API_KEY', request },
+    provider = 'ScrapeCreators', keySetting = 'SCRAPE_CREATORS_API_KEY', request, proxyWarning },
     { env = process.env, fetchPage, runLookup = queues.runLookup,
     notify = notifyFailure, now = Date.now } = {}) {
     async function managedSearch(target, key) {
@@ -28,7 +28,7 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
     let failures = 0, resumeAt = 0;
     const alerts = new Map();
 
-    function alert(stage, statusCode, method, busy) {
+    function alert(stage, statusCode, method, busy, warning) {
         if (alerts.get(stage) > now()) return;
         alerts.set(stage, now() + 60000);
         const queue = ['browser', 'lookup'].includes(busy?.queue) ? busy.queue : null;
@@ -37,12 +37,16 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
             stage === 'Endpoint' ? label + ' did not deliver a result.' :
             label + ' attempt failed validation or retrieval.';
         Promise.resolve().then(() => notify({ endpoint, stage, statusCode, errorMsg,
+            ...(warning && { warning: true, errorMsg: warning }),
             params: { method, platform } })).catch(() => {});
     }
 
     async function extract(target) {
         if (publicLookup) {
-            const result = await publicLookup(target, (stage, error) => alert(stage, statusOf(error), target.method));
+            const result = await publicLookup(target, (stage, error, elapsed) => {
+                const status = statusOf(error);
+                alert(stage, status, target.method, undefined, proxyWarning?.(error, status, elapsed));
+            });
             if (result) return result;
         }
         if (!key || resumeAt > now()) throw Object.assign(Error('Search unavailable'), { statusCode: 502 });

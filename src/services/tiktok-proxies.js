@@ -10,9 +10,10 @@ function proxyLookup({ env, now, read, normalize, run = task => task(), eligible
         if (!eligible(target)) return;
         for (const route of routes) {
             if (route.resumeAt > now() || (allowedProxies && !allowedProxies.has(route.proxy))) continue;
+            let start;
             try {
                 const result = await run(async () => {
-                    const start = performance.now();
+                    start = performance.now();
                     const raw = await read(target, route.proxy);
                     if (raw === null && onShell) return null;
                     const result = normalize(raw, target, true);
@@ -27,7 +28,7 @@ function proxyLookup({ env, now, read, normalize, run = task => task(), eligible
                 return result;
             } catch (error) {
                 if (error instanceof ProfileBusyError || error.statusCode === 404) throw error;
-                warn(route.name, error);
+                warn(route.name, error, start === undefined ? undefined : Math.round(performance.now() - start));
                 if (++route.failures >= 3) {
                     route.failures = 0;
                     route.resumeAt = now() + 300000;

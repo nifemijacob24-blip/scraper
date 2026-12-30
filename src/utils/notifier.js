@@ -3,7 +3,7 @@
 // inherit live API or webhook credentials from the project file.
 if (!process.env.NODE_TEST_CONTEXT) require('dotenv').config({ quiet: true });
 
-async function notifyFailure({ endpoint, params, statusCode, errorMsg, stage }) {
+async function notifyFailure({ endpoint, params, statusCode, errorMsg, stage, warning = false }) {
     const legacy = process.env.WEBHOOK_URL;
     const webhookUrl = process.env.DISCORD_WEBHOOK_URL ||
         (stage && /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\//i.test(legacy) && legacy);
@@ -17,8 +17,8 @@ async function notifyFailure({ endpoint, params, statusCode, errorMsg, stage }) 
         username: "API Monitor",
         allowed_mentions: { parse: [] },
         embeds: [{
-            title: `🚨 ${stage || 'Endpoint'} Failure: ${endpoint}`,
-            color: 16711680, // Red color
+            title: warning ? `⚠️ ${stage} attempt warning: ${endpoint}` : `🚨 ${stage || 'Endpoint'} Failure: ${endpoint}`,
+            color: warning ? 0xffaa00 : 16711680,
             fields: [
                 { name: "Status Code", value: statusCode.toString(), inline: true },
                 { name: "Error", value: errorMsg, inline: false },
