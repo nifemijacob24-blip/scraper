@@ -166,6 +166,15 @@ test('recommendations and incomplete profiles do not qualify as a basic profile'
 
 const networks = { primary: 'decodo', backup: 'oxylabs' };
 
+test('GET /v1/instagram/basic-profile resolves the ID directly after a stale handle', async () => {
+    let reads = 0;
+    const lookup = createLookup(assert.fail, async () => user, assert.fail, { ...networks,
+        readPage: async () => { reads++; throw Object.assign(Error('Missing'), { statusCode: 404 }); } });
+    const result = await lookup(user.pk, undefined, 'oldname', charge => assert.equal(charge, 1));
+    assert.equal(result.username, user.username);
+    assert.equal(reads, 1);
+});
+
 test('browser uses Oxylabs after a primary error and caches the result once', async () => {
     const calls = [];
     const lookup = createLookup(assert.fail, assert.fail, async (id, handle, proxy) => {

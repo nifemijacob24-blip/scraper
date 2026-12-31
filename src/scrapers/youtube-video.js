@@ -112,13 +112,18 @@ function chapters(data) {
     });
 }
 
+function missingVideo(reason) {
+    return typeof reason === 'string' && /^(?:this )?video (?:is )?(?:unavailable|not found)[.!]?$/i.test(reason.trim());
+}
+
 function fromWatch(html, target) {
     if (typeof html !== 'string' || /<title[^>]*>\s*(?:before you continue|sign in|unusual traffic|challenge)/i.test(html)) invalid();
     const player = embedded(html, 'ytInitialPlayerResponse');
     const status = player?.playabilityStatus;
     const details = player?.videoDetails;
+    if (details?.videoId && details.videoId !== target.id) invalid();
     if (details?.isPrivate || /private video|video (?:has been removed|is private)|confirm your age/i.test(status?.reason) ||
-        (status?.status === 'ERROR' && /^video unavailable[.!]?$/i.test(status.reason))) unavailable();
+        (status?.status === 'ERROR' && missingVideo(status.reason))) unavailable();
     if (status?.status !== 'OK' || !details || details.videoId !== target.id) invalid();
     const data = embedded(html, 'ytInitialData');
     const meta = player.microformat?.playerMicroformatRenderer;
@@ -207,7 +212,7 @@ async function watchHtml(target, options) {
 }
 
 async function readVideo(target, proxy) {
-    return fromWatch(await watchHtml(target, publicOptions(proxy)), target);
+    return fromWatch(await watchHtml(target, { ...publicOptions(proxy), signal: AbortSignal.timeout(9500) }), target);
 }
 
-module.exports = { embedded, watchHtml, parseVideoUrl, readVideo, fromWatch, normalizeVideo };
+module.exports = { embedded, watchHtml, parseVideoUrl, readVideo, fromWatch, normalizeVideo, missingVideo };

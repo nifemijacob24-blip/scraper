@@ -1,6 +1,6 @@
 const { createResultCache } = require('./result-cache');
 const { queues, profileProxy, backupSettings, createProxyRoutes, publicLookup, getBasicProfile } = require('./instagram-basic-profile');
-const { browserLookup } = require('../scrapers/instagram-basic-browser');
+const { browserLookup, checkProfilePage } = require('../scrapers/instagram-basic-browser');
 const { createProfileParser } = require('../scrapers/instagram-full-profile');
 const { ProfileBusyError } = require('./instagram-capacity');
 const { notifyProfileFailure } = require('../utils/notifier');
@@ -15,15 +15,15 @@ async function scrapeCreators(handle, trim, age) {
     if (trim) url.searchParams.set('trim', 'true');
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(9600), redirect: 'error'
     });
     if (!response.ok) {
         const error = new Error('Profile provider unavailable');
-        error.statusCode = response.status === 404 ? 404 : 502;
+        error.statusCode = [404, 429, 504].includes(response.status) ? response.status : 502;
         throw error;
     }
     const payload = await response.json();
-    if (payload.success === false) throw new Error('Profile lookup failed');
+    if (payload.success === false || payload.error) throw Object.assign(Error('Profile lookup failed'), { statusCode: 502 });
     return { user: payload.data?.user ?? payload.user, cursor: payload.cursor ?? null,
         credits_charged: payload.credits_charged, cached: payload.cached };
 }
@@ -36,7 +36,7 @@ function matchesHandle(user, handle) {
 // Share the HTTP/browser path and B1 queues. Each endpoint owns its cooldowns.
 function createTimelineReader({ readPage = publicLookup, browser = browserLookup,
     primary = profileProxy, backup, backupName, notify = notifyProfileFailure,
-    parserFactory = createProfileParser } = {}) {
+    parserFactory = createProfileParser, detectMissing = false } = {}) {
     const routes = createProxyRoutes(primary, backup, backupName, 'Rayobyte');
     return async function readTimeline(handle, trim) {
         let result;
@@ -44,14 +44,27 @@ function createTimelineReader({ readPage = publicLookup, browser = browserLookup
             if (Date.now() < route.resumeAt) continue;
             // Never combine a partial document from one attempt with a different attempt.
             const parser = parserFactory(handle, trim);
+            if (detectMissing) {
+                const parse = parser.fromHtml;
+                parser.fromHtml = (html, ...args) => {
+                    checkProfilePage(html);
+                    return parse(html, ...args);
+                };
+            }
             try {
+                const start = performance.now();
                 result = await readPage(null, handle, route.proxy, parser.fromHtml);
-                if (!result && browser) result = await queues.runBrowser(() => browser(null, handle, route.proxy, parser));
+                if (!result && browser) result = await queues.runBrowser(() => {
+                    if (!detectMissing) return browser(null, handle, route.proxy, parser);
+                    const budget = Math.floor(9400 - (performance.now() - start));
+                    if (budget > 0) return browser(null, handle, route.proxy, parser, budget);
+                });
                 if (!matchesHandle(result?.user, handle)) throw Error('Incomplete profile');
                 route.failures = 0;
                 break;
             } catch (error) {
                 if (error instanceof ProfileBusyError) throw error;
+                if (detectMissing && error.statusCode === 404) throw error;
                 result = null;
                 notify({ stage: route.name, handle, statusCode: error.response?.status ??
                     (error.code === 'ERR_CANCELED' ? 'Timeout' : 'Extraction failed'),
@@ -70,7 +83,7 @@ function createProfileLookup({ fallback = scrapeCreators, remember = getBasicPro
     ...options } = {}) {
     const cache = createResultCache(128, 1024 * 1024);
     const pending = new Map();
-    const readTimeline = createTimelineReader(options);
+    const readTimeline = createTimelineReader({ ...options, detectMissing: true });
 
     async function load(handle, trim, age, key, onCharge) {
         let result = await readTimeline(handle, trim);

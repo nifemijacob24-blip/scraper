@@ -81,7 +81,30 @@ function* documentResults($, id) {
     }
 }
 
+// Instagram can serve its profile 404 route in a successful HTML document.
+function checkProfilePage(html) {
+    if (!html.includes('PolarisErrorRoot.entrypoint') || !html.includes('show_lox_redesigned_404_page')) return;
+    for (const script of html.matchAll(/<script\b[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+        if (!script[1].includes('PolarisErrorRoot.entrypoint')) continue;
+        let root;
+        try { root = JSON.parse(script[1]); } catch { continue; }
+        const stack = [root];
+        while (stack.length) {
+            const node = stack.pop();
+            if (!node || typeof node !== 'object') continue;
+            const props = node.props;
+            if (node.entryPoint?.__dr === 'PolarisErrorRoot.entrypoint' &&
+                props?.page_logging?.name === 'httpErrorPage' && props.page_type === 'PROFILE' &&
+                props.show_lox_redesigned_404_page === true && props.failure_reason === null && props.restricted_age === null) {
+                throw Object.assign(Error('Instagram profile not found.'), { statusCode: 404 });
+            }
+            for (const child of Object.values(node)) if (child && typeof child === 'object') stack.push(child);
+        }
+    }
+}
+
 function extractDocument(html, id, handle) {
+    checkProfilePage(html);
     const $ = cheerio.load(html);
     for (const result of documentResults($, id)) {
         const profile = extractProfile(result, id, handle);
@@ -154,23 +177,25 @@ async function readPublicPage(page, id, handle, parser) {
 }
 
 async function browserLookup(id, handle, proxyUrl = process.env.PROXY_URL,
-    parser = { fromJson: extractProfile, fromHtml: extractDocument }) {
+    parser = { fromJson: extractProfile, fromHtml: extractDocument }, budget = 9400) {
     if (!validHandle(handle)) return;
     const proxy = new URL(proxyUrl);
     let browser, timer;
     try {
+        const start = performance.now();
         browser = await chromium.launch({
-            headless: true, timeout: 8000,
+            headless: true, timeout: Math.min(8000, budget),
             proxy: { server: proxy.origin, username: decodeURIComponent(proxy.username),
                 password: decodeURIComponent(proxy.password) }
         });
-        const page = await browser.newPage({ serviceWorkers: 'block', locale: 'en-US' });
-        const deadline = new Promise(resolve => { timer = setTimeout(resolve, 15000); });
-        return await Promise.race([readPublicPage(page, id, handle, parser), deadline]);
+        const deadline = new Promise(resolve => { timer = setTimeout(resolve, Math.max(1, budget - (performance.now() - start))); });
+        const task = browser.newPage({ serviceWorkers: 'block', locale: 'en-US' })
+            .then(page => readPublicPage(page, id, handle, parser));
+        return await Promise.race([task, deadline]);
     } finally {
         clearTimeout(timer);
         await browser?.close().catch(() => {});
     }
 }
 
-module.exports = { browserLookup, extractProfile, extractDocument, validHandle, documentResults, fillPostCount };
+module.exports = { browserLookup, extractProfile, extractDocument, validHandle, documentResults, fillPostCount, checkProfilePage };

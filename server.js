@@ -867,13 +867,13 @@ app.get('/v1/instagram/basic-profile', async (req, res) => {
         }
         const statusCode = error.name === 'TimeoutError'
             ? 504
-            : (error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500);
+            : ([400, 403, 404, 422, 429, 502, 504].includes(error.statusCode) ? error.statusCode : 500);
 
         const errorMessage = statusCode === 403 && error.message === 'Insufficient credits.'
             ? 'Insufficient credits.' : statusCode === 404 ? 'Instagram profile not found.'
             : 'Unable to retrieve Instagram profile.';
 
-        if (statusCode !== 403 || error.message !== 'Insufficient credits.') {
+        if (statusCode !== 404 && (statusCode !== 403 || error.message !== 'Insufficient credits.')) {
             notifyProfileFailure({
                 stage: 'Endpoint', userId, statusCode,
                 errorMsg: 'Basic profile request failed after lookup or credit processing.'

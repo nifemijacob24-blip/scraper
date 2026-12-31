@@ -19,6 +19,25 @@ const script = user => '<script type="application/json">' + JSON.stringify({
 }) + '</script>';
 const page = script(timeline) + script(account);
 
+test('GET /v1/instagram/profile and /v1/instagram/user/highlights stop on structured missing profiles', async () => {
+    const { createHighlightsLookup } = require('./instagram-highlights');
+    const { checkProfilePage } = require('../scrapers/instagram-basic-browser');
+    const html = props => '<script type="application/json">' + JSON.stringify({
+        entryPoint: { __dr: 'PolarisErrorRoot.entrypoint' }, props: { page_logging: { name: 'httpErrorPage' },
+            page_type: 'PROFILE', show_lox_redesigned_404_page: true, failure_reason: null, restricted_age: null, ...props }
+    }) + '</script>';
+    for (const change of [{ failure_reason: 'blocked' }, { restricted_age: 18 }, { page_type: 'POST' }]) {
+        assert.doesNotThrow(() => checkProfilePage(html(change)));
+    }
+    const calls = [];
+    const options = { primary: 'dec', backup: 'ray', backupName: 'Rayobyte',
+        readPage: async (_, handle, proxy, parse) => { calls.push(proxy); return parse(html()); },
+        browser: assert.fail, fallback: assert.fail, notify: assert.fail };
+    await assert.rejects(createProfileLookup(options)('example', false, undefined, assert.fail), { statusCode: 404 });
+    await assert.rejects(createHighlightsLookup(options)('example', undefined, undefined, assert.fail), { statusCode: 404 });
+    assert.deepEqual(calls, ['ray', 'ray']);
+});
+
 test('Rayobyte takes precedence and falls back to legacy configuration when unset', () => {
     assert.equal(backupSettings({}).backup, undefined);
     const env = { RAYOBYTE_PROXY_URL: ' ray ', OXYLABS_PROXY_URL: 'oxy' };

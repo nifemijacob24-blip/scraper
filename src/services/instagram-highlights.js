@@ -7,18 +7,27 @@ const { notifyProfileFailure } = require('../utils/notifier');
 
 async function scrapeCreators(handle, userId, age) {
     const key = process.env.SCRAPE_CREATORS_API_KEY;
-    if (!key) throw new Error('Highlights fallback unavailable');
+    if (!key) throw Object.assign(Error('Highlights fallback unavailable'), { statusCode: 502 });
     const url = new URL('https://api.scrapecreators.com/v1/instagram/user/highlights');
     if (userId) url.searchParams.set('user_id', userId);
     else url.searchParams.set('handle', handle);
     if (age) url.searchParams.set('cache_max_age', age);
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(9600), redirect: 'error'
+    }).catch(error => {
+        throw Object.assign(Error('Highlights provider unavailable'), { statusCode: error.name === 'TimeoutError' ? 504 : 502 });
     });
-    if (!response.ok) throw new Error('Highlights provider unavailable');
-    const payload = await response.json();
-    if (payload?.success !== true) throw new Error('Highlights lookup failed');
+    if (response.status === 404) throw Object.assign(Error('Instagram profile not found.'), { statusCode: 404 });
+    const payload = await response.json().catch(() => null);
+    if ((response.ok || response.status === 500) && (payload?.success === false || payload?.error) &&
+        /^(?:(?:instagram )?(?:user|account|profile) (?:not found|does not exist)|profile is unavailable on instagram)[.!]?$/i.test(payload.message)) {
+        throw Object.assign(Error('Instagram profile not found.'), { statusCode: 404 });
+    }
+    if (!response.ok || payload?.success !== true || payload.error) {
+        const statusCode = [429, 504].includes(response.status) ? response.status : 502;
+        throw Object.assign(Error('Highlights lookup failed'), { statusCode });
+    }
     return { highlights: payload.highlights ?? payload.data?.highlights,
         cached: payload.cached, credits_charged: payload.credits_charged };
 }
@@ -28,15 +37,23 @@ function createHighlightsLookup({ fallback = scrapeCreators, notify = notifyProf
     const cache = createResultCache(128, 256 * 1024);
     const pending = new Map();
     const read = createTimelineReader({
-        ...options, browser: null, parserFactory: createHighlightsParser,
+        ...options, browser: null, parserFactory: createHighlightsParser, detectMissing: true,
         notify: event => notify({ ...event, highlights: true, errorMsg: 'Public highlights lookup failed. Trying fallback.' })
     });
 
     async function load(handle, userId, age, key, onCharge) {
         const hint = handle || profiles.handleForId(userId)?.toLowerCase();
-        const result = (hint && await read(hint, userId)) || await fallback(handle, userId, age);
+        let result;
+        if (hint) {
+            try { result = await read(hint, userId); }
+            catch (error) {
+                if (error.statusCode !== 404 || !userId) throw error;
+                // A numeric ID can outlive a renamed account.
+            }
+        }
+        if (!result) result = await fallback(handle, userId, age);
         const { highlights } = result;
-        if (!validHighlights(highlights, handle, userId)) throw new Error('Invalid highlights');
+        if (!validHighlights(highlights, handle, userId)) throw Object.assign(Error('Invalid highlights'), { statusCode: 502 });
         const credits_charged = resultCost(result);
         if (credits_charged) await onCharge?.(credits_charged);
         const owner = result.user ?? highlights[0]?.owner;

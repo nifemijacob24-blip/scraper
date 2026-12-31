@@ -15,7 +15,7 @@ const target = { ...parseVideoUrl('https://youtu.be/' + id), language: 'en' };
 const channel = { id: 'UC' + 'A'.repeat(22), title: 'Test', url: 'https://www.youtube.com/@Example' };
 const raw = { id, title: 'Test }; " video', thumbnail: 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg',
     durationMs: 19000, channel, description: 'A post about ScrapeCreators https://example.org' };
-const env = { PROXY_URL: 'primary', RAYOBYTE_PROXY_URL: 'backup', SCRAPE_CREATORS_API_KEY: 'fixture' };
+const env = { PROXY_URL: 'backup', RAYOBYTE_PROXY_URL: 'primary', SCRAPE_CREATORS_API_KEY: 'fixture' };
 const user = { id: 'one', credits: 201 };
 const charge = (account, amount) => account.credits - amount;
 const fixture = options => createVideoLookup({ env, read: async () => raw, fallback: assert.fail, notify: () => {}, ...options });
@@ -88,6 +88,19 @@ test('rejects challenges, private pages, missing fields and a different video ev
     assert.equal(calls, 1);
 });
 
+test('GET /v1/youtube/video stops on explicit unavailability from the player or managed provider', async t => {
+    const alerts = [];
+    const message = 'This video is unavailable';
+    const lookup = fixture({ notify: e => alerts.push(e), read: async () => fromWatch(document({ status: 'ERROR', reason: message }), target) });
+    await assert.rejects(lookup(target, undefined, user, assert.fail), { statusCode: 404 });
+    assert.deepEqual(alerts, []);
+    t.mock.method(axios, 'get', async () => {
+        throw Object.assign(Error('private'), { response: { status: 500, data: { success: false, message } } });
+    });
+    const managed = createVideoLookup({ env: { SCRAPE_CREATORS_API_KEY: 'fixture' }, notify: assert.fail });
+    await assert.rejects(managed(target, undefined, user, assert.fail), { statusCode: 404 });
+});
+
 test('invalid primary and backup are rejected before a single validated managed debit', async t => {
     const visits = [], alerts = [];
     t.mock.method(axios, 'get', async (url, options) => {
@@ -153,6 +166,7 @@ test('GET /v1/youtube/video handles validation, low balance, queue, thresholds, 
     const lookup = fixture({ env: { PROXY_URL: 'primary' }, read: async input => {
         attempts++;
         if (input.language === 'es') throw new ProfileBusyError();
+        if (input.language === 'it') return fromWatch(document({ status: 'ERROR', reason: 'This video is unavailable' }), input);
         if (input.language === 'de') throw Object.assign(Error('secret https://private.test'), { response: { status: 403 } });
         if (input.language === 'fr') throw Object.assign(Error('private'), { code: 'ETIMEDOUT' });
         return raw;
@@ -188,6 +202,7 @@ test('GET /v1/youtube/video handles validation, low balance, queue, thresholds, 
     await send(query + '&language=es', 503);
     await send(query + '&language=de', 502);
     await send(query + '&language=fr', 504);
-    assert.equal(logs.length, 10);
+    await send(query + '&language=it', 404);
+    assert.equal(logs.length, 11);
     assert.doesNotMatch(JSON.stringify(logs), /secret/);
 });

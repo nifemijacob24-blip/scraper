@@ -73,8 +73,9 @@ async function scrapeCreators(id, age) {
     if (age) url.searchParams.set('cache_max_age', age);
     const response = await fetch(url, {
         headers: { 'x-api-key': key, Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(9600)
     });
+    if (response.status === 404) throw Object.assign(Error('Instagram profile not found.'), { statusCode: 404 });
     const payload = await response.json();
     if (!response.ok || payload?.success === false || payload?.error) {
         const error = new Error('Basic profile unavailable');
@@ -133,9 +134,13 @@ function createLookup(direct = directLookup, fallback = scrapeCreators, browser 
     async function byHandle(id, handle, proxy) {
         // Most public pages already include the profile. Reserve Chromium for
         // pages where the browser must wait for a separate JSON response.
+        const start = performance.now();
         const profile = await readPage?.(id, handle, proxy);
         if (profile) return profile;
-        return runBrowser(() => browser(id, handle, proxy));
+        return runBrowser(() => {
+            const budget = Math.floor(9400 - (performance.now() - start));
+            if (budget > 0) return browser(id, handle, proxy, undefined, budget);
+        });
     }
 
     async function load(id, age, handle, onCharge) {
@@ -157,6 +162,8 @@ function createLookup(direct = directLookup, fallback = scrapeCreators, browser 
             } catch (error) {
                 // Saturation is local. It must never trigger paid fallback or a proxy cooldown.
                 if (error instanceof ProfileBusyError) throw error;
+                // A handle may be stale. Resolve the authoritative numeric ID directly.
+                if (handle && error.statusCode === 404) break;
                 // Proxy errors may include credentials. Never expose them to the caller.
                 statusCode = error.response?.status ??
                     (['ERR_CANCELED', 'ETIMEDOUT', 'ECONNABORTED'].includes(error.code) ||

@@ -49,7 +49,8 @@ function statusOf(error) {
 function createChannelLookup({ env = process.env, read = readChannelPage, fallback = managedChannel,
     run = queues.runLookup, notify = notifyChannelFailure, now = Date.now, feed } = {}) {
     const { backup, backupName } = backupSettings(env);
-    const providers = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName).filter(route => route.proxy);
+    const providers = createProxyRoutes(env.PROXY_URL?.trim(), backup, backupName, feed?.video ? 'Rayobyte' : undefined)
+        .filter(route => route.proxy);
     const videos = !!feed?.videos;
     const anyApi = videos || feed?.search;
     const apiKey = anyApi ? env.GETANYAPI_KEY : env.SCRAPE_CREATORS_API_KEY;
@@ -152,7 +153,7 @@ function createChannelLookup({ env = process.env, read = readChannelPage, fallba
             if (target.cursor && error.statusCode === 400 &&
                 cache.get(firstKey)?.data.continuationToken === target.continuationToken) cache.delete(firstKey);
             if (error instanceof ProfileBusyError) alert('Queue', 503, method);
-            else if (![400, 403].includes(error.statusCode)) alert('Endpoint', statusOf(error), method);
+            else if (![400, 403].includes(error.statusCode) && !(feed?.video && error.statusCode === 404)) alert('Endpoint', statusOf(error), method);
             throw error;
         } finally {
             pending.delete(requestKey);

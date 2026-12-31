@@ -103,6 +103,22 @@ test('missing lists and mismatched owners never charge, provider cache hits stay
     await assert.rejects(missing(undefined, '123', undefined, assert.fail), /Invalid highlights/);
 });
 
+test('GET /v1/instagram/user/highlights maps confirmed absence to 404 and generic upstream errors to 502', async t => {
+    const old = process.env.SCRAPE_CREATORS_API_KEY;
+    process.env.SCRAPE_CREATORS_API_KEY = 'fixture';
+    t.after(() => {
+        if (old === undefined) delete process.env.SCRAPE_CREATORS_API_KEY;
+        else process.env.SCRAPE_CREATORS_API_KEY = old;
+    });
+    let response;
+    t.mock.method(global, 'fetch', async () => response);
+    const lookup = createHighlightsLookup({ ...options, fallback: undefined });
+    for (const [status, message, statusCode] of [[404, 'secret', 404], [500, 'User not found', 404], [500, 'secret', 502]]) {
+        response = { status, ok: false, json: async () => ({ success: false, message }) };
+        await assert.rejects(lookup(undefined, '123', undefined, assert.fail), { statusCode });
+    }
+});
+
 test('queue saturation bypasses all providers', async () => {
     const lookup = createHighlightsLookup({ ...options, runLookup: async () => { throw new ProfileBusyError(); } });
     await assert.rejects(lookup('sample', undefined, undefined, assert.fail), ProfileBusyError);

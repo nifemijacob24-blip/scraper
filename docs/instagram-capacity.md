@@ -1,5 +1,7 @@
 # Scaling Instagram profiles, posts and highlights
 
+Profile and Highlights return HTTP 404 with zero credits when Instagram explicitly marks the requested handle as missing. The HTTP reader checks for the structured profile error page before launching a browser or trying another provider. An account with no highlights still returns a successful empty list. For Basic Profile and Highlights, a numeric ID remains authoritative when a handle may be stale. A missing handle alone cannot prove the ID is unavailable.
+
 ## Fresh results and optional caching
 
 Basic Profile, Profile, User Posts and Highlights fetch fresh data by default. Without `cache_max_age`, requests skip result cache reads and writes. The profile and highlights routes also omit the cache parameter on fallback requests. Identical simultaneous requests can share one live lookup. The service keeps ID-to-handle hints for routing and verifies the ID on each fresh lookup.
