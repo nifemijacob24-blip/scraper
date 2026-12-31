@@ -15,6 +15,38 @@ const row = { title: 'Docs', url: 'https://nodejs.org/docs/', description: 'API 
 const options = { env, fetchPage: assert.fail, notify: () => {} };
 const charge = n => assert.equal(n, 1);
 
+test('GET /v1/google/search skips a cooling primary and preserves complex queries and one debit', async t => {
+    let now = 1;
+    const query = 'site:facebook.com ("First phrase?" OR "Another (example)" OR "It\'s quoted")';
+    const input = searchTarget({ query, region: 'us', page: '1' });
+    const calls = [], costs = [], alerts = [];
+    t.mock.method(axios, 'post', async (_, body) => {
+        calls.push('backup');
+        assert.deepEqual(body, { query, gl: 'us', page: 1 });
+        return { data: { output: { found: true, data: { query, results: [{ link: row.url, title: row.title }] } } } };
+    });
+    const lookup = createGoogleSearch({ env: { ...env, GETANYAPI_KEY: 'fixture' }, now: () => now,
+        notify: event => alerts.push(event), fetchPage: async q => {
+            calls.push('primary');
+            assert.equal(q.query, query);
+            assert.equal(q.region, 'US');
+            assert.equal(q.page, 1);
+            if (now === 1) throw Object.assign(Error('private'), { code: 'ETIMEDOUT' });
+            return { success: true, results: [row] };
+        } });
+    const run = () => lookup(input, n => costs.push(n), 5);
+    for (let n = 0; n < 3; n++) await assert.rejects(run(), { statusCode: 504 });
+    assert.equal(alerts[0].stage, 'ScrapeCreators');
+    await assert.rejects(lookup({ ...input, date_posted: 'last-month' }, assert.fail, 5), { statusCode: 502 });
+    const shared = await Promise.all([run(), run()]);
+    assert.deepEqual(shared.map(r => r.credits_charged), [1, 0]);
+    now += 300001;
+    await run();
+    assert.deepEqual(calls, ['primary', 'primary', 'primary', 'backup', 'primary']);
+    assert.deepEqual(costs, [1, 1]);
+    assert.doesNotMatch(JSON.stringify(alerts), /private|fixture|facebook/);
+});
+
 test('GET /v1/google/search calls only ScrapeCreators even with both proxies configured', async t => {
     const visits = [], alerts = [];
     t.mock.method(axios, 'get', async (url, config) => {

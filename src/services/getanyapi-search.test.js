@@ -29,7 +29,8 @@ const community = { id, url: 'https://x.com/i/communities/' + id };
 const shop = kind => opts => createShopLookup(kind, opts);
 const twitter = kind => opts => createTwitterLookup(kind, opts);
 const checks = [
-    ['google.search', createGoogleSearch, { query, page: 2, region: 'GB', date_posted: 'last-week' },
+    ['google.search', opts => createGoogleSearch({ ...opts, env: { GETANYAPI_KEY: opts.env.GETANYAPI_KEY } }),
+        { query, page: 2, region: 'GB', date_posted: 'last-week' },
         { query, results: [{ title: 'Book', link: 'https://example.org', snippet: 'Text' }] },
         d => d.results[0].description === 'Text', { query, gl: 'gb', timeframe: '7d', page: 2 }],
     ['tiktok.search_keyword', createKeywordSearch, { query, sort_by: 'relevance', date_posted: 'this-week' },

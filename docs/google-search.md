@@ -14,7 +14,7 @@ Each fresh successful page costs one customer credit. A cache hit, a concurrent 
 
 ## Retrieval and costs
 
-[GetAnyAPI](getanyapi.md) handles Google Search except for last-month filtering, which retains ScrapeCreators. Each distinct miss makes one request. The service enforces cache age locally and pauses a failing provider for five minutes after three consecutive failures.
+ScrapeCreators handles Google Search first. Each distinct miss makes at most one provider request. After three consecutive temporary failures the affected provider pauses for five minutes. While ScrapeCreators is paused or its key is missing, new searches use [GetAnyAPI](getanyapi.md) when configured. Only ScrapeCreators supports `last-month`. The next request after the pause tries ScrapeCreators again. Both paths share the same opt-in cache, in-flight requests and customer billing.
 
 ## Verification
 

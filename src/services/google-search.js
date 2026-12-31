@@ -5,8 +5,10 @@ const { createResultCache } = require('./result-cache');
 const { ProfileBusyError } = require('./instagram-capacity');
 const { notifyFailure } = require('../utils/notifier');
 const { normalizeSearch } = require('../scrapers/google-search');
+const { apiKey, session } = require('./getanyapi');
 
 const endpoint = '/v1/google/search';
+const adapter = require('../scrapers/getanyapi-platforms')[endpoint];
 
 async function managedSearch({ query, region, date_posted, page }, key) {
     const { data } = await axios.get('https://api.scrapecreators.com' + endpoint, {
@@ -26,7 +28,9 @@ function statusOf(error) {
 function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runLookup = queues.runLookup,
     notify = notifyFailure, now = Date.now } = {}) {
     const key = env.SCRAPE_CREATORS_API_KEY?.trim();
-    let failures = 0, resumeAt = 0;
+    const backupKey = apiKey(env);
+    const primary = { name: 'ScrapeCreators', failures: 0, resumeAt: 0 };
+    const backup = { name: 'GetAnyAPI', failures: 0, resumeAt: 0 };
     const alerts = new Map();
 
     function alert(stage, statusCode, method) {
@@ -39,11 +43,20 @@ function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runL
             params: { method, platform: 'Google' } })).catch(() => {});
     }
 
-    async function extract(target) {
-        if (!key || resumeAt > now()) throw Object.assign(Error('Search unavailable'), { statusCode: 502 });
+    async function attempt(target, provider) {
+        const start = performance.now();
         try {
-            const result = normalizeSearch(await fetchPage(target, key), target);
-            failures = resumeAt = 0;
+            let raw;
+            if (provider === backup) {
+                const call = session(backupKey);
+                const data = await call.run(adapter.sku, adapter.input(target));
+                raw = call.finish(adapter.map(data, target));
+            } else {
+                raw = await fetchPage(target, key);
+            }
+            const result = normalizeSearch(raw, target);
+            if (performance.now() - start >= 10000) throw Object.assign(Error('Timeout'), { statusCode: 504 });
+            provider.failures = provider.resumeAt = 0;
             return result;
         } catch (error) {
             if (error instanceof ProfileBusyError) throw error;
@@ -51,18 +64,24 @@ function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runL
             if ([400, 404, 422].includes(status)) {
                 throw Object.assign(Error('Search unavailable'), { statusCode: status });
             }
-            alert('ScrapeCreators', status, target.method);
-            if (++failures >= 3) {
-                failures = 0;
-                resumeAt = now() + 300000;
+            alert(provider.name, status, target.method);
+            if (++provider.failures >= 3) {
+                provider.failures = 0;
+                provider.resumeAt = now() + 300000;
             }
             throw Object.assign(Error('Search unavailable'), { statusCode: [429, 504].includes(status) ? status : 502 });
         }
     }
 
+    async function extract(target) {
+        if (key && primary.resumeAt <= now()) return attempt(target, primary);
+        if (backupKey && adapter.eligible(target) && backup.resumeAt <= now()) return attempt(target, backup);
+        throw Object.assign(Error('Search unavailable'), { statusCode: 502 });
+    }
+
     const lookup = createResultLookup(extract, { runLookup, cache: createResultCache(128, 256 * 1024),
         cacheKey: ({ query, region, date_posted, page }) => JSON.stringify([query, region, date_posted, page]) });
-    const legacy = async (target, charge, balance, method = 'GET') => {
+    return async (target, charge, balance, method = 'GET') => {
         try {
             return await lookup({ ...target, method }, charge, balance);
         } catch (error) {
@@ -71,10 +90,6 @@ function createGoogleSearch({ env = process.env, fetchPage = managedSearch, runL
             throw error;
         }
     };
-    return require('./getanyapi-search').createSearch({
-        endpoint, platform: 'Google', label: 'Google search', allowCache: true, normalize: normalizeSearch,
-        parameters: ({ query, region, date_posted, page }) => ({ query, region, date_posted, page })
-    }, { env, now, notify, runLookup }, legacy);
 }
 
 module.exports = { endpoint, createGoogleSearch, getGoogleSearch: createGoogleSearch() };

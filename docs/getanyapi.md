@@ -13,7 +13,7 @@ A compatible managed lookup selects GetAnyAPI before any paid work. Existing pub
 | instagram/search | instagram.search | User search only, up to 20. Hashtags, places and keywords are empty. Explicit profile URLs retain the exact-account public lookup. |
 | instagram/user/tagged-posts | instagram.basic_profile and instagram.tagged_posts | Resolve and verify the numeric user_id on each fresh page before looking up the handle. The author can differ from the tagged account. |
 | instagram/post/comments | instagram.post_comments and instagram.comment_replies | Public comments remain first where available. With include_replies=true, request a reply page per parent unless its reply count is zero. Up to two child calls run concurrently. The original customer price remains 15 credits for a fresh nonempty page with replies. |
-| google/search | google.search | Page, region and supported date filters are forwarded. last-month retains the previous provider. |
+| google/search | google.search | ScrapeCreators is preferred. GetAnyAPI handles new requests during cooldown or when the primary key is missing, except for last-month. |
 | tiktok/search/keyword | tiktok.search_keyword | Requests with explicit region retain the previous provider. Time windows use 0, 1, 7, 30, 90 or 180 days. |
 | tiktok/search/users | tiktok.search_users | Pass cursor unchanged. |
 | tiktok/user/followers | tiktok.followers | Handle-based lookups. Numeric user_id requests retain the previous provider. |
