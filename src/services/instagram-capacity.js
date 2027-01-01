@@ -12,11 +12,11 @@ function createQueue(limit, maxWaiting, waitMs, queue) {
     let running = 0;
     const waiting = [];
 
-    return async function run(task) {
+    return async function run(task, { wait = true } = {}) {
         if (running < limit) {
             running++;
         } else {
-            if (waiting.length >= maxWaiting) throw new ProfileBusyError(queue);
+            if (!wait || waiting.length >= maxWaiting) throw new ProfileBusyError(queue);
             await new Promise((resolve, reject) => {
                 const waiter = { resolve };
                 waiter.timer = setTimeout(() => {

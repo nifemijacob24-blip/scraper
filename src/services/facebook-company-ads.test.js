@@ -35,14 +35,14 @@ test('GET ' + endpoints.company + ' distinguishes two proxy warnings from final 
     assert.doesNotMatch(JSON.stringify(alerts), /secret|fixture|DORIGENN|792279647524002/);
 });
 
-test('GET ' + endpoints.company + ' identifies the saturated queue and never pays for overflow', async () => {
+test('GET ' + endpoints.company + ' returns busy for global saturation or missing managed credentials', async () => {
     for (const [queue, waiting, reason] of [['browser', 0, 'is full'], ['lookup', 1, 'wait timed out']]) {
         const alerts = [];
         const run = createQueue(1, waiting, 5, queue);
         let release;
         const active = run(() => new Promise(resolve => { release = resolve; }));
         const lookup = createAdsLookup('company', {
-            env: { PROXY_URL: 'decodo', SCRAPE_CREATORS_API_KEY: 'fixture' },
+            env: { PROXY_URL: 'decodo', SCRAPE_CREATORS_API_KEY: queue === 'lookup' ? 'fixture' : '' },
             [queue === 'browser' ? 'runBrowser' : 'runLookup']: run,
             notify: event => alerts.push(event), read: assert.fail, fetchPage: assert.fail
         });

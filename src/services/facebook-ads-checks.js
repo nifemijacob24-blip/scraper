@@ -117,7 +117,34 @@ module.exports = function check(kind) {
             assert.doesNotMatch(JSON.stringify(alerts), /secret/);
         });
 
-        test(name + ' stops after public success, rejects unrelated results and never pays for browser overload', async () => {
+        test(name + ' bypasses a busy browser for six distinct requests and shares a duplicate', async () => {
+            const runBrowser = require('./instagram-capacity').createQueue(1, 4, 1000, 'browser');
+            let release;
+            const active = runBrowser(() => new Promise(resolve => { release = resolve; }));
+            const alerts = [], costs = [], calls = [];
+            const lookup = createAdsLookup(kind, { env: gateways, runBrowser, notify: e => alerts.push(e),
+                read: async () => documentFor(kind), fetchPage: async q => {
+                    calls.push(q);
+                    return list ? payload : { ...payload, adArchiveID: q.id };
+                } });
+            try {
+                const run = i => lookup({ ...target, ...(list ? { country: ['US','GB','CA','NG','FR','DE'][i] } :
+                    { id: String(i + 1) }) }, n => costs.push(n), 1);
+                const requests = [0, 1, 2, 3, 4, 5, 0].map(run);
+                const results = await Promise.all(requests);
+                assert.equal(calls.length, 6);
+                assert.equal(results.at(-1).credits_charged, 0);
+                assert.deepEqual(costs, Array(calls.length).fill(1));
+                assert.deepEqual(alerts, []);
+            } finally {
+                release();
+                await active;
+            }
+            await lookup(target, n => assert.equal(n, 1), 1);
+            assert.equal(calls.length, 6);
+        });
+
+        test(name + ' stops after public success and propagates unrelated local overload', async () => {
             let reads = 0;
             const options = { env: gateways, notify: () => {}, fetchPage: assert.fail,
                 read: async () => { reads++; return documentFor(kind); } };

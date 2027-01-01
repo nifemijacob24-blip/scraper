@@ -59,7 +59,7 @@ Design and benchmark for **one running Linux B1 instance** with one Node.js proc
 - Keep proxy selection local to the request. Never overwrite the shared proxy URL to change one platform. Start each attempt with clean parser state. Use bounded timeouts and independent cooldowns per provider and lookup mode. The current policy pauses a provider for five minutes after three consecutive failures and resets its failure count on success.
 - Budget for the single Azure B1 instance. Share bounded queues and account for combined load across routes. Limit active requests, waiting requests, wait time, browsers and media processing. Cap download sizes and durations. Measure throughput under realistic load before quoting requests per minute.
 - Use ScrapeCreators directly when both proxy paths fail verification or when an option requires a capability the public source cannot supply. Document that dependency and its cost. Avoid repeated paid work after an invalid input, confirmed unavailable resource or failed debit.
-- Local saturation must return HTTP 503 with `Retry-After: 5` and zero credits charged. Never send overflow to a paid provider or count queue pressure as proxy failure.
+- Local saturation must return HTTP 503 with `Retry-After: 5` and zero credits charged. The [Facebook Ad Library exception](docs/facebook-ads.md) sends browser overflow directly to ScrapeCreators within an existing lookup slot. Never bypass the global lookup limit or count queue pressure as proxy failure.
 
 ## Customer billing and caching
 

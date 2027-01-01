@@ -51,12 +51,13 @@ function createAdsLookup(kind, { env = process.env, now = Date.now, read = readL
     }
     function mode(useBrowser) {
         const publicLookup = useBrowser ? proxyLookup({
-            env, now, read, run: runBrowser,
+            env, now, read, run: task => runBrowser(task, { wait: false }),
             preferred: kind === 'company' ? 'Decodo' : 'Rayobyte',
             eligible: target => kind !== 'company' || !!target.pageId,
             normalize: (html, target) => normalize(kind, parseLibrary(html, kind, target), target)
         }) : undefined;
         return createSearch({ endpoint, parameters, allowCache, publicLookup, platform: 'Facebook',
+            managedOnBrowserBusy: useBrowser,
             proxyWarning: kind === 'company' ? companyWarning : undefined,
             label: 'Facebook Ad Library', normalize: result => result,
             async request(target, key) {

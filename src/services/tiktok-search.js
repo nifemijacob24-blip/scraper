@@ -12,7 +12,8 @@ function statusOf(error) {
 
 function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs = 25000, label = 'TikTok search', allowCache = false,
     providerPath = endpoint, freshCost, formatHit, forwardCacheAge = false, platform = 'TikTok',
-    provider = 'ScrapeCreators', keySetting = 'SCRAPE_CREATORS_API_KEY', request, proxyWarning },
+    provider = 'ScrapeCreators', keySetting = 'SCRAPE_CREATORS_API_KEY', request, proxyWarning,
+    managedOnBrowserBusy = false },
     { env = process.env, fetchPage, runLookup = queues.runLookup,
     notify = notifyFailure, now = Date.now } = {}) {
     async function managedSearch(target, key) {
@@ -43,11 +44,17 @@ function createSearch({ endpoint, normalize, parameters, publicLookup, timeoutMs
 
     async function extract(target) {
         if (publicLookup) {
-            const result = await publicLookup(target, (stage, error, elapsed) => {
-                const status = statusOf(error);
-                alert(stage, status, target.method, undefined, proxyWarning?.(error, status, elapsed));
-            });
-            if (result) return result;
+            try {
+                const result = await publicLookup(target, (stage, error, elapsed) => {
+                    const status = statusOf(error);
+                    alert(stage, status, target.method, undefined, proxyWarning?.(error, status, elapsed));
+                });
+                if (result) return result;
+            } catch (error) {
+                // Keep overflow in the original lookup slot, with one debit and one cache entry.
+                if (!managedOnBrowserBusy || !(error instanceof ProfileBusyError) ||
+                    error.queue !== 'browser' || !key || resumeAt > now()) throw error;
+            }
         }
         if (!key || resumeAt > now()) throw Object.assign(Error('Search unavailable'), { statusCode: 502 });
         try {
